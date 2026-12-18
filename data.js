@@ -5,9 +5,9 @@ const TW = (() => {
     { name: 'Uncommon', col: '#7fd67a', w: 26, speed: 0.46, tough: 1.12 },
     { name: 'Rare', col: '#5fb8ff', w: 10, speed: 0.6, tough: 1.3 },
     { name: 'Epic', col: '#d58bff', w: 3.2, speed: 0.76, tough: 1.5 },
-    { name: 'Legendary', col: '#ffb13d', w: 0.8, speed: 0.92, tough: 1.8 },
+    { name: 'Legendary', col: '#ffb13d', w: 0.38, speed: 0.92, tough: 1.8 },
     { name: 'Mythic', col: '#7dffe6', w: 0.06, speed: 0.66, tough: 1.55 }, // about 1 catch in 1,100
-    { name: 'Beast', col: '#ff5a5a', w: 0, speed: 0.84, tough: 1.35 }, // never bites: spotted by swimming, then hunted with the Beast Hunter
+    { name: 'Beast', col: '#ff5a5a', w: 0, speed: 0.84, tough: 1.35 }, // never bites: spotted by swimming, then hunted with a rod strong enough
   ];
 
   // x0..x1 is where a biome lies on the sea. New islands can be added later as new entries.
@@ -104,12 +104,12 @@ const TW = (() => {
   BEAST(12, 6.4, 'white', 'Great White Shark', 2, 6, 1500, 1100, 'a', 0.25, 0.75, 'shark', ['#5d6f80', '#ffffff', '#4a5a6a', '#26313c'], 'plain');
   BEAST(13, 6, 'goblin', 'Goblin Shark', 3, 6, 3800, 210, 'a', 0.45, 0.85, 'goblin', ['#e0a2a6', '#f9dcd6', '#c97f8c', '#8f4656'], 'plain');
   BEAST(15, 9, 'kraken', 'Colossal Squid', 4, 6, 9500, 495, 'a', 0.4, 0.85, 'kraken', ['#b8352f', '#f08a6c', '#8c2230', '#ffd98a'], 'spots');
-  BEAST(13, 6.2, 'vtiger', 'Volcanic Tiger Shark', 4, 6, 8200, 640, 'a', 0.3, 0.75, 'shark', ['#33222a', '#ff8a3c', '#241820', '#ff5a1c'], 'lava'); FISH[FISH.length - 1].ev = 'volcano';
+  BEAST(13, 6.2, 'vtiger', 'Volcanic Tiger Shark', 4, 6, 8200, 640, 'a', 0.3, 0.75, 'magma', ['#33222a', '#ff8a3c', '#241820', '#ff5a1c'], 'lava'); FISH[FISH.length - 1].ev = 'volcano';
   // these three only show up while their own sea has its event
   const SEA = (ev, pull, ...a) => { F(...a); Object.assign(FISH[FISH.length - 1], { ev, pull }); };
   SEA('bloom', 1.3, 'bloomfin', 'Bloomfin', 2, 3, 760, 8, 'a', 0, 1, 'angel', ['#4fd07a', '#eaffc2', '#b6f25a', '#fff27a'], 'glowline');
   SEA('whiteout', 1.3, 'lancer', 'Whiteout Lancer', 3, 3, 1700, 75, 'a', 0, 1, 'bill', ['#dff2ff', '#ffffff', '#8cc8f5', '#5aa0ff'], 'glowline');
-  SEA('volcano', 60, 'blazing', 'Blazing Fish', 4, 5, 9000, 38, 'a', 0, 1, 'lion', ['#ff5a1c', '#ffd24f', '#ff2f1c', '#ffe95c'], 'glow');
+  SEA('volcano', 60, 'blazing', 'Blazing Fish', 4, 5, 9000, 38, 'a', 0, 1, 'ember', ['#ff5a1c', '#ffd24f', '#ff2f1c', '#ffe95c'], 'glow');
   const EVENT_FISH = { '-1': 'storm', '-2': 'stars', '-3': 'fog', '-4': 'red' };
   const fish = Object.fromEntries(FISH.map(f => [f.id, f]));
 
@@ -139,9 +139,10 @@ const TW = (() => {
     { id: 2, name: 'Reefline Rod', cost: 780, lure: 1.35, luck: 1.25, control: 0.285, power: 1.18, line: 17, top: 5, col: ['#ff6f6f', '#ffd6c2'], tip: 'Enough line for the kelp forest floor.' },
     { id: 3, name: 'Kelpwood Rod', cost: 2400, lure: 1.5, luck: 1.45, control: 0.31, power: 1.3, line: 22, top: 5, col: ['#2f7d4f', '#a7d95c'], tip: 'Grown, not built. Rare fish like the smell.' },
     { id: 4, name: 'Glacier Rod', cost: 10500, lure: 1.7, luck: 1.7, control: 0.335, power: 1.45, line: 27, top: 5, col: ['#9fdcf5', '#ffffff'], tip: 'Never freezes. Holds steady on heavy fish.' },
-    { id: 5, name: 'Starfall Rod', cost: 42000, lure: 2, luck: 2.1, control: 0.37, power: 1.65, line: 40, top: 5, col: ['#6a4be0', '#48f0d8'], tip: 'Its tip glows. It reaches any floor in the sea.' },
-    { id: 6, beast: true, name: 'Beast Hunter', cost: 2600, lure: 1, luck: 1, control: 0.25, power: 2, line: 60, top: 0, col: ['#4a4f5c', '#b8352f'], tip: 'A heavy grapple on a steel line. For beasts only, and only from a boat.' },
-    { id: 7, need: 'blazing', name: 'Hellfire Rod', cost: 65000, lure: 2.3, luck: 2.5, control: 0.395, power: 1.9, line: 45, top: 5, mut: 1.5, col: ['#2a1a1e', '#ff5a1c'], tip: 'Forged around a Blazing Fish scale. Fish it lands mutate 1.5× as often.' },
+    { id: 5, name: 'Starfall Rod', cost: 42000, lure: 2, luck: 2.1, control: 0.37, power: 1.65, line: 40, top: 5, hunt: { control: 0.235, power: 1.35 }, col: ['#6a4be0', '#48f0d8'], tip: 'Its tip glows. It reaches any floor in the sea.' },
+    { id: 6, beast: true, name: 'Beast Hunter', cost: 85000, lure: 0.4, luck: 1.2, control: 0.33, power: 0.9, line: 60, top: 5, sea: 4, hunt: { control: 0.29, power: 2.2 }, col: ['#4a4f5c', '#b8352f'], tip: 'A heavy grapple on a steel line. Nothing beats it on beasts, but normal fish take ages.' },
+    { id: 7, need: 'blazing', name: 'Hellfire Rod', cost: 65000, lure: 2.3, luck: 2.5, control: 0.395, power: 1.9, line: 45, top: 5, mut: 1.5, hunt: { control: 0.26, power: 1.65 }, col: ['#2a1a1e', '#ff5a1c'], tip: 'Forged around a Blazing Fish scale. Fish it lands mutate 1.5× as often.' },
+    { id: 8, name: 'Clover Rod', cost: 18000, lure: 1.1, luck: 2.6, control: 0.275, power: 1.15, line: 29, top: 5, sea: 4, col: ['#3f9a4a', '#f2d24a'], tip: 'All luck. It bites slowly and reels weakly, but rare fish find it.' },
   ];
   const BOATS = [
     { id: 0, name: 'Pebble Rowboat', cost: 220, speed: 8.5, biome: 1, tip: 'Two oars and good intentions. Reaches the Coral Gardens.' },
@@ -200,7 +201,7 @@ const TW = (() => {
     return { id: f.id, kg: +(f.kg * ratio).toFixed(2), ratio: +ratio.toFixed(3), mut, b: biome };
   }
   // Every rod has a best rarity it can land in its own sea. Past that sea it lands far less.
-  const topFor = (rod, b) => { const far = Math.max(0, b - rod); return Math.max(0, RODS[rod].top - (far ? far + (rod ? 1 : 0) : 0)); };
+  const topFor = (rod, b) => { const far = Math.max(0, b - (RODS[rod].sea === undefined ? rod : RODS[rod].sea)); return Math.max(0, RODS[rod].top - (far ? far + (rod ? 1 : 0) : 0)); };
   const rodFor = (r, b) => RODS.find(d => !d.beast && topFor(d.id, b) >= r);
   function rollFish(biome, env, frac, luck, top = 5) {
     luck *= { stars: 1.5, fog: 1.25, red: 1.35 }[env.event] || 1; luck *= { bloom: 1.2, volcano: 1.3 }[env.sea] || 1;
@@ -210,7 +211,7 @@ const TW = (() => {
   }
   function hatch(biome, env) { // eggs give uncommon or better, with far better mutation odds
     const p = FISH.filter(f => f.b === biome && f.r > 0 && !f.beast && !f.ev);
-    return makeFish(pick(p, f => [0, 60, 30, 9, 2, 0][f.r]), biome, { ...env, mutBoost: 7 }, 0.1);
+    return makeFish(pick(p, f => [0, 60, 30, 9, 1, 0][f.r]), biome, { ...env, mutBoost: 7 }, 0.1);
   }
   const valueOf = c => {
     const f = fish[c.id], base = f.b < 0 ? f.price * BIOMES[c.b].mult : f.price;
@@ -223,7 +224,7 @@ const TW = (() => {
   const FIGHT = { glide: [1.05, 1.15, 0.95], dart: [0.9, 0.8, 1.25], heavy: [1.25, 1.3, 0.85], wild: [1.1, 0.85, 1.1] };
   const fightOf = f => (f.beast || f.r === 5 ? 'wild' : ['slim', 'std', 'tall', 'angel', 'bill', 'squid', 'koi', 'leaf'].includes(f.look) ? 'dart' : ['cat', 'crown', 'shark', 'hammer', 'round', 'puff', 'moon', 'mola', 'angler'].includes(f.look) ? 'heavy' : 'glide');
   function newReel(c, rod) {
-    const f = fish[c.id], R = RARITY[f.r];
+    const f = fish[c.id], R = RARITY[f.r]; if (f.beast) rod = { ...rod, control: rod.control + (rod.hunt ? rod.hunt.control - RODS[rod.id].control : 0), power: rod.power * (rod.hunt ? rod.hunt.power / RODS[rod.id].power : 1) };
     return { w: rod.control, pos: 0.5, v: 0, fish: 0.5, fv: 0, aim: 0.5, next: 0.9, prog: 0.3, t: 0, speed: Math.min(1.15, (R.speed + c.b * 0.045) * (1 + (c.ratio - 1) * 0.12)), gain: (f.beast ? 0.13 : 0.15) * rod.power / R.tough / (1 + c.b * 0.11), loss: f.beast ? 0.13 : 0.085 + f.r * 0.012, inside: true, perfect: true, done: 0,
       r: f.r, style: FIGHT[fightOf(f)], combo: 0, best: 0, centred: false, warn: 0, dash: 0, dashIn: 3 + rnd() * 3, pearl: null, pearlIn: 2 + rnd() * 2, got: 0, round: 1, rounds: f.beast ? 3 : 1, ev: '' };
   }
@@ -290,7 +291,7 @@ const TW = (() => {
   };
   Object.assign(NPCS, {
     tiger: { name: 'Tiger Hunter', role: 'has chased stripes his whole life', quests: [
-      { say: 'When the volcano in the Hollow Deep wakes, a shark with burning stripes comes up. A Volcanic Tiger Shark. Land it with a Beast Hunter and my gauntlets are yours.', catch: { id: 'vtiger' }, n: 1, pay: 8000, item: 'tigerglove', t: 'Hunt a Volcanic Tiger Shark' },
+      { say: 'When the volcano in the Hollow Deep wakes, a shark with burning stripes comes up. A Volcanic Tiger Shark. Land it from a boat, with a rod strong enough for beasts, and my gauntlets are yours.', catch: { id: 'vtiger' }, n: 1, pay: 8000, item: 'tigerglove', t: 'Hunt a Volcanic Tiger Shark' },
       { say: 'Now wear them. Show me ten catches with proper stripes.', catch: { mid: 'tiger' }, n: 10, pay: 30000, t: 'Catch 10 Tiger Striped fish' }] },
     pip: { name: 'Pip', role: 'only likes tiny things', quests: [
       { say: 'Everybody wants big fish. Boring! Catch me three Tiny ones and you can have my bell.', catch: { tiny: 1 }, n: 3, pay: 120, item: 'bell', t: 'Catch 3 Tiny fish' },
@@ -315,6 +316,10 @@ const TW = (() => {
   }
 
   // ---- levels ---------------------------------------------------------------
+  // The level each thing asks for. The price still has to be paid. What you own already stays yours.
+  const LV = { rod: [1, 2, 6, 10, 15, 22, 26, 24, 17], boat: [3, 7, 12, 17, 11, 15], store: [1, 2, 5, 8, 12, 18] };
+  RODS.forEach((r, i) => { r.lv = LV.rod[i]; }); BOATS.forEach((r, i) => { r.lv = LV.boat[i]; }); STORAGE.forEach((r, i) => { r.lv = LV.store[i]; });
+  for (const [id, lv] of Object.entries({ pip: 4, rosa: 11, nils: 16, tiger: 23 })) NPCS[id].lv = lv; // harder hunts ask for more
   const MAXLV = 40, need = l => Math.round(52 + l * 28 + l * l * 2.6), reward = l => Math.round(15 * l * (1 + l * 0.25) / 5) * 5;
   function levelOf(xp) { let l = 1; while (l < MAXLV && xp >= need(l)) xp -= need(l++); return { l, have: Math.floor(xp), need: need(l), max: l >= MAXLV }; }
   function carryXp(xp) { // saves from before levels got harder keep their level and their progress in it
@@ -360,6 +365,7 @@ const TW = (() => {
     a7: { kind: 'art', name: 'Diving Helmet', pay: 1400, b: 3 }, a8: { kind: 'art', name: 'Frozen Horn', pay: 1800, b: 3 }, a9: { kind: 'art', name: 'Leviathan Tooth', pay: 2400, b: 3 },
     a10: { kind: 'art', name: 'Star Orb', pay: 3800, b: 4 }, a11: { kind: 'art', name: 'Drowned Crown', pay: 5200, b: 4 }, a12: { kind: 'art', name: 'Deep Tablet', pay: 6800, b: 4 },
   };
+  for (const [id, lv] of Object.entries({ fins: 3, gloves: 4, flasher: 6, tank: 7, reel: 9, sonar: 10, scale: 13 })) ITEMS[id].lv = lv; // gear the market sells
   const SETLUCK = 0.1; // all three artifacts of a sea: +10% luck there, for good
   const ids = f => Object.keys(ITEMS).filter(i => f(ITEMS[i]));
   // the first two seas only have plain crates: a few coins and now and then bait or tea

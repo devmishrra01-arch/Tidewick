@@ -236,6 +236,7 @@ const WORLD = (() => {
       if (b === 1) { B.ball(x, -0.2, z, 4.2, 1.1, 2, '#f2dfae'); tree(B, x - 0.6, 0.25, z, 0.65, 'palm'); tree(B, x + 0.5, 0.2, z, 0.45, 'palm'); }
       if (b === 2) { B.rock(x, 0.8, z, w * 1.1, w * 2.4, 1.6, '#5f665e').rock(x + 0.1, -0.15, z + 0.1, w * 1.7, w * 1.3, 2, '#565d57').rock(x - w * 0.6, -0.1, z + 0.4, w * 0.8, w * 0.7, 1.2, '#666d63').ball(x, 0.76 + w, z, w * 0.75, 0.5, 1.2, '#4e7f3a'); if (r() > 0.4) tree(B, x, 0.78 + w, z, 0.5, 'pine'); } // grass and tree sit on the real top of the rock
       if (b === 3) B.rock(x, 0.4, z, w * 2.3, w * 2, 1.8, '#e9f8ff').rock(x + w, 0.2, z + 0.5, w * 1.3, w * 1.3, 1.4, '#bfe4f7').rock(x, -1.6, z, w * 2.2, 3, 1.6, '#86c4ea');
+      if (b === 4 || b === 2) { const g = groundZ(x, z), k = b === 4 ? 0.5 : 0.62; const R = [1, 0.86, 1.12, 1.02, 1.35, 1.7], h = (0.4 - g) / 5; for (let i = 0; i < 5; i++) B.cyl(x, 0.1 - h * (i + 0.5), z, w * k * R[i], w * k * R[i + 1], h + 0.02, (b === 4 ? ['#2c2748', '#352f56'] : ['#565d57', '#4c544e'])[i % 2], { n: 7, j: 0.12 }); } // solid rock all the way to the sea floor
       if (b === 4) B.cone(x, 1.2, z, w * 0.6, 4 + r() * 3, '#2c2748', { n: 5, rz: (r() - 0.5) * 0.5 }).cone(x + 0.7, 0.6, z, w * 0.4, 2.6, '#3d3760', { n: 5, rz: -0.3 }).ball(x + 0.1, 1.4, z + 0.6, 0.25, 0.25, 0.25, '#48f0d8', { g: 2.5 });
     }
     for (const b of TW.BIOMES) if (b.x0 > x0 && b.x0 <= x0 + CH) { // a lit buoy marks each border

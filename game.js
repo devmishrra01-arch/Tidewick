@@ -83,7 +83,7 @@ const GAME = (() => {
   function placeEgg(e) { const c = TW.BIOMES[e.b]; e.x = (e.b ? c.x0 + 12 : 34) + Math.random() * (c.x1 - c.x0 - (e.b ? 24 : 44)); e.y = ground(e.x); e.m.position.set(e.x, e.y, 0.2); }
 
   // ---- sunken treasure -----------------------------------------------------
-  function newChest(b, wreck) { const m = b < 2 ? M.crate() : M.chest(wreck); WORLD.scene.add(m); const c = { b, m, wreck, crate: b < 2, wait: b < 2 || wreck ? 0 : Math.random() * 180, open: 0 }; placeChest(c); return c; }
+  function newChest(b, wreck) { const m = b < 2 ? M.crate() : M.chest(wreck); WORLD.scene.add(m); const c = { b, m, wreck, crate: b < 2, wait: wreck ? Math.random() * 300 : chests.some(c => c.b === b) ? 120 + Math.random() * 420 : 0, open: 0 }; placeChest(c); return c; }
   function placeChest(c) { const s = TW.BIOMES[c.b]; let go = 0; do c.x = !c.b ? 40 + Math.random() * 50 : c.wreck ? WORLD.WRECKS[c.b] - 1.4 + Math.random() * 3 : s.x0 + 22 + Math.random() * (s.x1 - s.x0 - 40); while (++go < 40 && !c.wreck && ((c.b > 1 && Math.abs(c.x - WORLD.WRECKS[c.b]) < 14) || chests.some(o => o !== c && Math.abs(o.x - c.x) < 18))); c.y = ground(c.x); c.open = 0; c.m.lid.rotation.x = 0; c.m.position.set(c.x, c.y - 0.04, 0.35); c.m.rotation.set(0, -0.25, Math.atan2(ground(c.x + 0.5) - ground(c.x - 0.5), 1)); c.m.scale.setScalar(1); }
   function openChest(c) {
     c.open = 0.01; S.chests++; snd('chest'); const loot = TW.lootFor(c.b, S.gear, c.wreck), shown = [];
@@ -101,13 +101,13 @@ const GAME = (() => {
     else S.buffs[id] = Math.max(S.time, S.buffs[id] || 0) + it.secs;
     if (!G.creative && --S.items[id] < 1) { S.bar = S.bar.map(e => (e === id ? null : e)); if (S.hand === id) S.hand = null; if (S.off === id) S.off = null; } snd('totem'); WORLD.burst(p.x, p.y + 1, 0.5, { n: 24, v: 1.6, up: 1.6, g: 0.5, c: ['#6dffb0', '#ffd24f', '#8fb0ff'], lit: 1.7, life: 1.5, spread: 0.8, sy: 1 }); if (id !== 'sky') say(`${it.name}: ${it.text}.`, 'good'); G.save();
   };
-  G.buyItem = i => { const s = S.stock[i], it = s && TW.ITEMS[s.id]; if (!it || s.left < 1 || S.coins < it.cost) return snd('no'); S.coins -= it.cost; s.left--; if (it.kind === 'gear') S.gear.push(s.id); else { S.items[s.id] = (S.items[s.id] || 0) + 1; stash(s.id); } snd('buy'); G.save(); };
+  G.buyItem = i => { const s = S.stock[i], it = s && TW.ITEMS[s.id]; if (!it || s.left < 1 || S.coins < it.cost || G.level().l < (it.lv || 1)) return snd('no'); S.coins -= it.cost; s.left--; if (it.kind === 'gear') S.gear.push(s.id); else { S.items[s.id] = (S.items[s.id] || 0) + 1; stash(s.id); } snd('buy'); G.save(); };
   G.nearestChest = () => { let b = null, d = 1e9; for (const c of chests) if (!c.wait && !c.open && c.b <= (B ? B.d.biome : 0)) { const q = Math.abs(c.x - p.x); if (q < d) { d = q; b = c; } } return b && { d: Math.round(d), dir: b.x > p.x ? 1 : -1 }; };
   function chestLife(dt, t) {
     const hw = WORLD.halfW() * cam.zoom + 2;
     for (const c of chests) {
       if (c.wait > 0) { if ((c.wait -= dt) <= 0) { c.wait = 0; placeChest(c); } else { c.m.visible = false; continue; } }
-      const seen = Math.abs(c.x - cam.x) < hw; c.m.visible = seen; if (c.open) { c.open += dt; c.m.lid.rotation.x = -Math.min(1.9, c.open * 5); if (c.open > 2.6) c.m.scale.setScalar(Math.max(0.01, 1 - (c.open - 2.6) * 2)); if (c.open > 3.1) c.wait = c.wreck ? 420 + Math.random() * 180 : c.crate ? 180 + Math.random() * 120 : 270 + Math.random() * 150; continue; }
+      const seen = Math.abs(c.x - cam.x) < hw; c.m.visible = seen; if (c.open) { c.open += dt; c.m.lid.rotation.x = -Math.min(1.9, c.open * 5); if (c.open > 2.6) c.m.scale.setScalar(Math.max(0.01, 1 - (c.open - 2.6) * 2)); if (c.open > 3.1) c.wait = c.wreck ? 720 + Math.random() * 300 : c.crate ? 320 + Math.random() * 200 : 520 + Math.random() * 280; continue; }
       const gl = c.crate ? ['#e8dcc0', '#ffffff'] : ['#ffd24f', '#fff3b8']; if (seen) { if (Math.random() < dt * 2.2) WORLD.burst(c.x, c.y + 0.8, 0.6, { n: 1, v: 0.12, up: 0.9, g: -0.9, spread: 0.7, c: gl, lit: c.crate ? 1 : 1.7, size: 0.1, life: 5, sea: 1 }); if (Math.random() < dt * 5) WORLD.burst(c.x, wave(c.x, 0.4, t) + 0.05, 0.9, { n: 1, v: 0.15, up: 0.5, g: 1, spread: 1.6, c: gl, lit: c.crate ? 1 : 1.8, size: 0.09, life: 0.9 }); }
     }
   }
@@ -124,10 +124,10 @@ const GAME = (() => {
     if ((beastT -= dt) > 0) return; beastT = 260 + Math.random() * 240; if (out.length > 1) return; const far = Math.max(1, S.maxB), list = all.filter(r => !r.out && !r.f.ev && r.b <= far); if (list.length && (B || S.maxB)) rise(list[Math.floor(Math.random() * list.length)]);
   }
   function rise(r) { placeRover(r); r.out = true; r.call = 0; r.life = 240 + Math.random() * 160; }
-  G.beastNews = () => { const L = rovers.filter(r => r.beast && r.out); return L.length ? L.map(r => `A ${r.f.name} is in ${TW.BIOMES[TW.biomeAt(Math.max(0, r.x))].name.replace(/^The/, 'the')}, about ${Math.max(10, Math.round((r.x - DOCK.x1) / 10) * 10)} m out from this dock.`) : ['Nothing big out there right now. Ask me again in a while.']; };
+  G.beastNews = () => { const L = rovers.filter(r => r.beast && r.out); return L.length ? L.map(r => `A ${r.f.name} is in ${TW.BIOMES[TW.biomeAt(Math.max(0, r.x))].name.replace(/^The/, 'the')}, about ${Math.max(10, Math.round((r.x - DOCK.x1) / 10) * 10)} m out from this dock.`) : ['Nothing big out there right now. They come and go, so you may have to wait. Ask me again in a while.']; };
   function newRover(b, f) { const m = M.fishMesh(TW.fish.perch, ''); m.visible = false; WORLD.scene.add(m); const r = { b, beast: f, m, wait: 0, yaw: 0, ph: Math.random() * 9 }; placeRover(r); return r; }
   function placeRover(r) {
-    const s = TW.BIOMES[r.b]; if (!r.beast || !r.f) { const night = TW.isNight(S.hour), L = TW.FISH.filter(f => f.b === r.b && !f.beast && !f.ev && (f.r === 3 || f.r === 4 || (f.r === 5 && Math.random() < 0.15)) && !(f.time === 'n' && !night) && !(f.time === 'd' && night) && !rovers.some(o => o !== r && o.f === f)); r.f = r.beast || L[Math.floor(Math.random() * L.length)] || TW.fish.perch; }
+    const s = TW.BIOMES[r.b]; if (!r.beast || !r.f) { const night = TW.isNight(S.hour), A = TW.FISH.filter(f => f.b === r.b && !f.beast && !f.ev && f.r > 1 && f.r < 6 && !(f.time === 'n' && !night) && !(f.time === 'd' && night) && !rovers.some(o => o !== r && o.f === f)), q = Math.random(), lv = q < 0.02 ? 5 : q < 0.18 ? 4 : 3, L = [lv, 3, 2].map(k => A.filter(f => f.r === k)).find(k => k.length) || []; r.f = r.beast || L[Math.floor(Math.random() * L.length)] || TW.fish.perch; }
     r.lo = r.b ? s.x0 + 14 : 46; r.hi = s.x1 - 14; let go = 0; do r.x = r.lo + Math.random() * (r.hi - r.lo); while (++go < 12 && Math.abs(r.x - p.x) < 34);
     r.c = TW.makeFish(r.f, r.b, env()); r.len = M.fishLen(r.f, r.c.ratio); r.m.setFish(r.f, r.c.mut); r.m.scale.setScalar(r.len); Object.assign(r, { wait: 0, spot: 0, busy: false, d: Math.random() > 0.5 ? 1 : -1, v: 0, bolt: 0, tired: 0, roam: 0, frac: 0.5, turn: 8, y: ground(r.x) * 0.5 });
   }
@@ -140,7 +140,7 @@ const GAME = (() => {
       if (r.beast && !r.out && !r.busy) { r.m.visible = false; continue; }
       if (r.wait > 0) { if ((r.wait -= dt) <= 0) placeRover(r); r.m.visible = false; continue; } if (r.busy) { r.m.visible = false; continue; }
       const d = far(r), run = r.beast ? r.f.run : 5.5; r.spot = Math.max(0, r.spot - dt); r.bolt -= dt; r.tired -= dt; r.turn -= dt; r.roam -= dt;
-      if (dive && d < 10 + r.len / 2 && Math.abs(r.y - p.y - 0.8) < 8) { if (!r.spot) { snd('spot'); if (r.beast) UI.banner(r.f.name, 'Spotted! Follow the red splashes in your boat.'); else say('You spotted a ' + r.f.name + '. Fish close to it!', 'good'); gain(r.beast ? 25 * (1 + r.b * 0.4) : 10); if (r.beast) tip('hunt', S.rods.includes(6) ? 'Press R to swap to the Beast Hunter. Sail close and fire the grapple at the beast.' : 'Beasts are too heavy for a fishing rod. Ravi sells the Beast Hunter for them.'); } r.spot = SPOT; }
+      if (dive && d < 10 + r.len / 2 && Math.abs(r.y - p.y - 0.8) < 8) { if (!r.spot) { snd('spot'); if (r.beast) UI.banner(r.f.name, 'Spotted! Follow the red splashes in your boat.'); else say('You spotted a ' + r.f.name + '. Fish close to it!', 'good'); gain(r.beast ? 25 * (1 + r.b * 0.4) : 10); if (r.beast) tip('hunt', S.rods.some(i => TW.RODS[i].hunt) ? 'Sail close and cast right at the red splashes to hook the beast.' : 'Beasts are too heavy for your rod. It takes a Starfall Rod, a Hellfire Rod or the Beast Hunter.'); } r.spot = SPOT; }
       // a beast bolts when something comes close, then has to slow down: that is your chance
       if (d < (r.beast ? 13 : 6) && r.bolt < 0 && r.tired < 0 && p.on !== 'foot' && F.st === 'none') { r.bolt = r.beast ? 2.6 : 1.2; r.tired = r.bolt + (r.beast ? 4.5 : 6); r.d = r.x > p.x ? 1 : -1; }
       if ((r.x < r.lo && r.d < 0) || (r.x > r.hi && r.d > 0)) { r.d = -r.d; r.turn = 12; } else if (r.turn < 0) { r.turn = 14 + Math.random() * 20; if (Math.random() < 0.6 && r.bolt < 0) r.d = -r.d; }
@@ -153,7 +153,7 @@ const GAME = (() => {
     }
   }
   function letGo(caught) { const r = F.rov; F.rov = null; if (!r) return; r.busy = false; if (caught && r.beast) { r.out = false; r.done = 1; beastT = 160 + Math.random() * 160; return; } if (!r.beast) { r.wait = 90 + Math.random() * 60; return; } r.x = clamp(F.fx, r.lo, r.hi); r.y = F.fy; r.yaw = F.fd > 0 ? 0 : Math.PI; r.d = r.x > p.x ? 1 : -1; r.bolt = 3; r.tired = 7.5; r.spot = SPOT; }
-  G.swap = () => { if (!S.rods.includes(6)) return; if (F.st !== 'none') return snd('no'); holdRod(S.hunting ? S.rod : 6); barRod(); snd('climb'); say(S.hunting ? 'Beast Hunter ready. It only catches beasts.' : TW.RODS[S.rod].name + ' in hand.'); G.save(); };
+  G.swap = () => { if (!S.rods.includes(6)) return; if (F.st !== 'none') return snd('no'); holdRod(S.hunting ? S.rod : 6); barRod(); snd('climb'); say(S.hunting ? 'Beast Hunter ready. Made for beasts, slow with everything else.' : TW.RODS[S.rod].name + ' in hand.'); G.save(); };
 
   // ---- zoom. 1 shows the most sea, smaller is closer ------------------------
   G.zoomBy = d => { if (G.mode !== 'play') return; S.zoom = clamp(Math.round((S.zoom + d) * 100) / 100, 0.6, 1); };
@@ -180,7 +180,7 @@ const GAME = (() => {
     if (F.st === 'none') {
       if (p.on === 'swim') return say('You cannot fish while swimming.'); if (p.on === 'foot' && !p.ground) return;
       if (S.bag.length >= cap()) { snd('no'); return say('Your storage is full. Sell fish at the market, or let one go from your bag (B).', 'bad'); }
-      const near = p.on === 'boat' || ground(p.x + 12 * p.dir) < -1.4; if (!near) return; if (rodI() === 6 && p.on !== 'boat') return say('The Beast Hunter is too heavy to use here. Fire it from a boat.'); F.st = 'charge'; F.pow = 0; F.t = 0;
+      const near = p.on === 'boat' || ground(p.x + 12 * p.dir) < -1.4; if (!near) return; F.st = 'charge'; F.pow = 0; F.t = 0;
     } else if (F.st === 'wait') { if (F.t > 0.4) { if (F.c) flee(); letGo(); F.st = 'none'; snd('reel'); } }
     else if (F.st === 'bite') { F.q = TW.newReel(F.c, rod()); F.st = 'reel'; F.t = 0; snd('hook'); if (TW.fish[F.c.id].r === 5) { UI.banner('Something ancient took the hook'); snd('myth'); } shake = 0.25; WORLD.splash(F.x, 0.8); }
     else if (F.st === 'show' && F.t > 0.9) endShow();
@@ -277,7 +277,7 @@ const GAME = (() => {
   // ---- fishing -------------------------------------------------------------
   let shake = 0;
   function tipPos() { rodM.updateMatrixWorld(true); return rodM.tip.getWorldPosition(tmp).clone(); }
-  function throwLine() { const hunt = rodI() === 6; F.hunt = hunt; F.perfect = F.pow > 0.86 && F.pow < 0.985; const a = tipPos(); if (!hunt) { const b = TW.biomeAt(p.x + p.dir * 8), top = TW.topFor(S.rod, b); if (top < 5) tip('top' + S.rod + '-' + b, `The ${TW.RODS[S.rod].name} lands nothing above ${TW.RARITY[top].name} here. Ravi sells better rods.`); } F.st = 'fly'; F.t = 0; F.from = a; F.x = p.x + p.dir * (3 + F.pow * (hunt ? 19 : 9)); F.z = 1.2; F.deep = deep(); F.y0 = B ? B.y + 1 : 0; F.dur = (0.5 + F.pow * 0.35) * (hunt ? 0.75 : 1); if (hunt) shake = 0.3; snd(hunt ? 'grapple' : 'cast'); if (F.perfect) { UI.pop('Perfect cast', p.x, p.y + 2.6); } }
+  function throwLine() { const hunt = rodI() === 6; F.hunt = hunt; F.perfect = F.pow > 0.86 && F.pow < 0.985; const a = tipPos(); if (!hunt) { const b = TW.biomeAt(p.x + p.dir * 8), top = TW.topFor(rodI(), b); if (top < 5) tip('top' + S.rod + '-' + b, `The ${TW.RODS[S.rod].name} lands nothing above ${TW.RARITY[top].name} here. Ravi sells better rods.`); } F.st = 'fly'; F.t = 0; F.from = a; F.x = p.x + p.dir * (3 + F.pow * (hunt ? 19 : 9)); F.z = 1.2; F.deep = deep(); F.y0 = B ? B.y + 1 : 0; F.dur = (0.5 + F.pow * 0.35) * (hunt ? 0.75 : 1); if (hunt) shake = 0.3; snd(hunt ? 'grapple' : 'cast'); if (F.perfect) { UI.pop('Perfect cast', p.x, p.y + 2.6); } }
   const surfY = () => (F.deep ? F.y0 : wave(F.x, F.z, WORLD.t || 0));
   const depthAt = x => Math.max(1, -ground(x));
   function fish(dt) {
@@ -286,13 +286,13 @@ const GAME = (() => {
     if (F.st === 'charge') { F.pow = 0.5 - 0.5 * Math.cos(F.t * 2.6); return; }
     if (F.st === 'fly') {
       const k = Math.min(1, F.t / F.dur), y = surfY(); F.bx = lerp(F.from.x, F.x, k); F.by = lerp(F.from.y, y, k) + Math.sin(k * Math.PI) * 1.8; F.hx = F.bx; F.hy = F.by - 0.2;
-      if (k >= 1) { if (ground(F.x) > (F.deep ? F.y0 - 1 : -1.3)) { F.st = 'none'; snd('no'); return say('That landed on the shore. Cast towards the water.'); } if (F.hunt) return strike(); F.st = 'wait'; F.t = 0; F.hy = F.deep ? F.y0 - 0.3 : -0.3; F.max = Math.min(d.line + (F.deep ? B.dep : 0), depthAt(F.x) - 0.5); F.want = Math.min(F.max, Math.max(depthAt(F.x) * 0.5, F.deep ? B.dep + 1.5 : 0)); F.bite = TW.biteTime(d, env(), F.perfect); F.c = null; if (!F.deep) WORLD.splash(F.x, 0.5); snd('plop'); tip('wait', 'W and S move your hook. Rarer fish often live deeper. Click when you see the !'); }
+      if (k >= 1) { if (F.deep) { while (Math.abs(F.x - p.x) > 3 && ground(F.x) > F.y0 - 2) F.x -= p.dir * 0.5; F.y0 = Math.max(F.y0, ground(F.x) + 1.4); } if (ground(F.x) > (F.deep ? F.y0 - 1 : -1.3)) { F.st = 'none'; snd('no'); return say('That landed on the shore. Cast towards the water.'); } if (d.hunt && p.on === 'boat' && strike()) return; F.st = 'wait'; F.t = 0; F.hy = F.deep ? F.y0 - 0.3 : -0.3; F.max = Math.min(d.line + (F.deep ? B.dep : 0), depthAt(F.x) - 0.5); F.min = F.deep ? 0.5 - F.y0 : 0.6; F.max = Math.max(F.max, F.min); F.want = F.deep ? Math.min(F.max, F.min + 1.5) : Math.min(F.max, depthAt(F.x) * 0.5); F.bite = TW.biteTime(d, env(), F.perfect); F.c = null; if (!F.deep) WORLD.splash(F.x, 0.5); snd('plop'); tip('wait', 'W and S move your hook. Rarer fish often live deeper. Click when you see the !'); }
       return;
     }
     const wy = surfY();
     if (F.st === 'wait') {
-      const v = busy() ? 0 : (down() ? 1 : 0) - (up() ? 1 : 0); F.want = clamp(F.want + v * 5 * dt, 0.6, F.max); const dy = -F.want - F.hy; F.hy += clamp(dy, -5.5 * dt, 4.5 * dt); F.hx = F.x + Math.sin(t * 0.8) * 0.12; F.bx = F.x; F.by = wy;
-      if (!F.c) { if (Math.abs(dy) < 1.5) F.bite -= dt; if (F.bite <= 0.9) { const bi = TW.biomeAt(F.x), rv = closeRover(F.x, 16); if (rv && !rv.beast && rv.f.r <= TW.topFor(S.rod, bi) && Math.random() < (rv.spot ? 0.5 : 0.25)) { F.rov = rv; rv.busy = true; } F.c = F.rov ? { ...F.rov.c, mut: F.rov.c.mut || (Math.random() < G.stat('tiger') ? 'tiger' : '') } : G.creative && G.force ? { ...TW.makeFish(TW.fish[G.force.id], bi, env()), mut: G.force.mut } : TW.rollFish(bi, hookEnv(), clamp(-F.hy / depthAt(F.x)), d.luck * (F.perfect ? 1.1 : 1) * (G.setDone(bi) ? 1 + TW.SETLUCK : 1) * (rv ? 1.35 : 1), TW.topFor(S.rod, bi)); if (!F.c) { F.bite = 3; return; } const f = TW.fish[F.c.id]; hero.setFish(f, F.c.mut); F.len = M.fishLen(f, F.c.ratio); comeIn(f); } }
+      const v = busy() ? 0 : (down() ? 1 : 0) - (up() ? 1 : 0); F.want = clamp(F.want + v * 5 * dt, F.min, F.max); const dy = -F.want - F.hy; F.hy += clamp(dy, -5.5 * dt, 4.5 * dt); F.hx = F.x + Math.sin(t * 0.8) * 0.12; F.bx = F.x; F.by = wy;
+      if (!F.c) { if (Math.abs(dy) < 1.5) F.bite -= dt; if (F.bite <= 0.9) { const bi = TW.biomeAt(F.x), rv = closeRover(F.x, 16); if (rv && !rv.beast && rv.f.r <= TW.topFor(rodI(), bi) && Math.random() < (rv.spot ? 0.5 : 0.25) * (rv.f.r > 3 ? 0.5 : 1)) { F.rov = rv; rv.busy = true; } F.c = F.rov ? { ...F.rov.c, mut: F.rov.c.mut || (Math.random() < G.stat('tiger') ? 'tiger' : '') } : G.creative && G.force ? { ...TW.makeFish(TW.fish[G.force.id], bi, env()), mut: G.force.mut } : TW.rollFish(bi, hookEnv(), clamp(-F.hy / depthAt(F.x)), d.luck * (F.perfect ? 1.1 : 1) * (G.setDone(bi) ? 1 + TW.SETLUCK : 1) * (rv ? 1.35 : 1), TW.topFor(rodI(), bi)); if (!F.c) { F.bite = 3; return; } const f = TW.fish[F.c.id]; hero.setFish(f, F.c.mut); F.len = M.fishLen(f, F.c.ratio); comeIn(f); } }
       else { // the fish comes to look at the bait
         F.ap = Math.min(1, F.ap + dt / F.trip); const k = 1 - Math.pow(1 - F.ap, 1.6), ex = F.hx + F.side * (F.len / 2 + 0.1); F.fx = lerp(F.ax, ex, k); F.fy = Math.max(lerp(F.ay, F.hy, smooth(0.25, 1, k)) + Math.sin(t * 2) * 0.08 * k, Math.min(F.hy, ground(F.fx) + 0.3 + F.len * 0.2)); F.fz = lerp(F.az, 0.4, smooth(0.3, 1, k)); F.grow = lerp(F.l0, F.len, k); F.fd = -F.side; if (F.ap >= 1) { F.st = 'bite'; F.t = 0; snd('bite'); UI.pop('!', F.x, F.deep ? F.y0 + 1 : 1.6, 'bite'); }
       }
@@ -308,9 +308,9 @@ const GAME = (() => {
     } else if (F.st === 'show') { if (F.t > 5 || (F.t > 1 && (left() || right()))) endShow(); }
   }
   function strike() { // the grapple hits the water: is there a beast under it?
-    const r = rovers.filter(r => live(r) && r.beast && Math.abs(r.x - F.x) < 7 + r.len / 2).sort((a, b) => Math.abs(a.x - F.x) - Math.abs(b.x - F.x))[0]; WORLD.splash(F.x, 1.6); snd('splash');
-    if (!r) { F.st = 'none'; return say(rovers.some(r => live(r) && r.beast && Math.abs(r.x - F.x) < 30) ? 'Close! Aim the grapple right at the red splashes.' : 'The grapple came back empty. Captain Bo knows if a beast is out, and where.'); }
-    r.busy = true; F.rov = r; F.c = r.c; gone = null; hero.setFish(r.f, r.c.mut); F.len = F.grow = r.len; F.fx = r.x; F.fy = r.y; F.fz = -1.3; F.fd = r.d; p.fy = r.yaw; F.hx = r.x; F.hy = r.y; F.hy0 = r.y; hero.visible = true; p.tv = 0; F.q = TW.newReel(F.c, rod()); F.st = 'reel'; F.t = 0; snd('hook'); snd('roar'); shake = 0.5; WORLD.splash(r.x, 2.4); UI.banner(r.f.name + ' hooked', 'Tire it out three times to land it.');
+    const r = rovers.filter(r => live(r) && r.beast && Math.abs(r.x - F.x) < (F.hunt ? 7 : 4) + r.len / 2).sort((a, b) => Math.abs(a.x - F.x) - Math.abs(b.x - F.x))[0];
+    if (!r) { if (rovers.some(r => live(r) && r.beast && r.spot && Math.abs(r.x - F.x) < 30)) say('Close! Aim right at the red splashes.'); return false; } if (!F.deep) WORLD.splash(F.x, 1.6); snd('splash');
+    r.busy = true; F.rov = r; F.c = r.c; gone = null; hero.setFish(r.f, r.c.mut); F.len = F.grow = r.len; F.fx = r.x; F.fy = r.y; F.fz = -1.3; F.fd = r.d; p.fy = r.yaw; F.hx = r.x; F.hy = r.y; F.hy0 = r.y; hero.visible = true; p.tv = 0; F.q = TW.newReel(F.c, rod()); F.st = 'reel'; F.t = 0; snd('hook'); snd('roar'); shake = 0.5; WORLD.splash(r.x, 2.4); UI.banner(r.f.name + ' hooked', 'Tire it out three times to land it.'); return true;
   }
   function reelEvent(q) {
     const e = q.ev; snd({ round: 'roar' }[e] || e); if (e === 'pearl') UI.reelPop('+7%', 'pearl'); if (e === 'dash') { shake = Math.max(shake, 0.1); WORLD.splash(F.fx, 0.9); } if (e === 'round') { shake = 0.45; F.tow = -F.tow; WORLD.splash(F.fx, 2); UI.reelPop(q.round === 3 ? 'Last round!' : 'It is tiring!', 'round'); }
@@ -335,7 +335,8 @@ const GAME = (() => {
   // ---- quests --------------------------------------------------------------
   const qs = id => S.quests[id] || (S.quests[id] = { i: 0, n: 0, on: 0 });
   G.quest = id => { const q = qs(id), d = TW.NPCS[id].quests[q.i]; if (!d) return null; let have = 0, need = 1; if (d.give) { need = d.give.n; have = S.bag.filter(c => !c.keep && (!d.give.id || c.id === d.give.id)).length; } else if (d.catch) { need = d.n; have = q.n; } else if (d.species) { need = d.species; have = Object.keys(S.dex).length; } else if (d.eggs) { need = d.eggs; have = q.n; } return { d, q, have: Math.min(have, need), need, ready: q.on && have >= need }; };
-  G.accept = id => { qs(id).on = 1; snd('click'); G.save(); };
+  G.locked = id => { const q = qs(id), lv = TW.NPCS[id].lv || 1; return !q.on && !q.i && G.level().l < lv ? lv : 0; }; // a person with a prize waits until you are good enough
+  G.accept = id => { if (G.locked(id)) return snd('no'); qs(id).on = 1; snd('click'); G.save(); };
   function quest(kind, c) { for (const id in TW.NPCS) { const q = G.quest(id); if (!q || !q.q.on) continue; const was = q.ready; if (kind === 'catch' && q.d.catch && TW.matches(c, q.d.catch, env())) q.q.n++; if (kind === 'eggs' && q.d.eggs) q.q.n++; if (!was && G.quest(id).ready) { if (!q.d.give) { say(`Quest ready: return to ${TW.NPCS[id].name}.`, 'good'); snd('quest'); } } } }
   function give(id, n) { const list = S.bag.filter(c => !c.keep && (!id || c.id === id)).sort((a, b) => TW.valueOf(a) - TW.valueOf(b)).slice(0, n); S.bag = S.bag.filter(c => !list.includes(c)); }
   G.finish = id => { const q = G.quest(id); if (!q || !q.ready) return; if (q.d.give) give(q.d.give.id, q.d.give.n); pay(q.d.pay); if (q.d.item) { if (!S.gear.includes(q.d.item)) S.gear.push(q.d.item); snd('big'); UI.loot([{ id: q.d.item, isNew: true }], 0, 0, TW.NPCS[id].name); tip('items', 'Press I to see your items. You can wear three pieces of gear at once.'); } gain(40 + q.q.i * 35); q.q.i++; q.q.n = 0; q.q.on = 0; snd('quest'); G.save(); };
@@ -345,8 +346,8 @@ const GAME = (() => {
   // ---- shops ---------------------------------------------------------------
   G.sell = list => { const set = list.filter(c => !c.keep); if (!set.length) return; const n = set.reduce((a, c) => a + G.value(c), 0); S.bag = S.bag.filter(c => !set.includes(c)); pay(n); G.save(); return n; };
   G.buy = (kind, i) => {
-    const it = { rod: TW.RODS, boat: TW.BOATS, store: TW.STORAGE }[kind][i]; if (S.coins < it.cost || (it.need && !S.dex[it.need])) { snd('no'); return false; } S.coins -= it.cost; snd('buy');
-    if (kind === 'rod') { S.rods.push(i); holdRod(i); barRod(); if (it.beast) say('Take it out on a boat. Press R to swap rods at sea.', 'good'); } if (kind === 'store') S.store = i; if (kind === 'boat') { S.boats.push(i); S.boat = i; setBoat(); say(`The ${it.name} is tied up at the end of the dock.`, 'good'); } G.save(); return true;
+    const it = { rod: TW.RODS, boat: TW.BOATS, store: TW.STORAGE }[kind][i]; if (S.coins < it.cost || G.level().l < it.lv || (it.need && !S.dex[it.need])) { snd('no'); return false; } S.coins -= it.cost; snd('buy');
+    if (kind === 'rod') { S.rods.push(i); holdRod(i); barRod(); if (it.hunt) say('This rod can hold a beast. Cast it from a boat, right at the red splashes.', 'good'); } if (kind === 'store') S.store = i; if (kind === 'boat') { S.boats.push(i); S.boat = i; setBoat(); say(`The ${it.name} is tied up at the end of the dock.`, 'good'); } G.save(); return true;
   };
   G.equip = (kind, i) => { if (kind === 'rod') { holdRod(i); barRod(); } else { S.boat = i; setBoat(); } snd('click'); G.save(); };
   G.incubate = i => { if (S.hatch[i] || !S.eggs.length) return; const b = S.eggs.shift(); S.hatch[i] = { b, at: S.time + TW.BIOMES[b].hatch }; snd('egg'); G.save(); };
@@ -382,8 +383,8 @@ const GAME = (() => {
     // line, bobber and hook
     const out = F.st === 'fly' || F.st === 'wait' || F.st === 'bite' || F.st === 'reel'; line.visible = out; bob.visible = out && !F.deep; lureGlow.visible = out && F.st !== 'reel'; claw.visible = out && !!F.hunt; if (claw.visible) bob.visible = lureGlow.visible = false;
     if (out) {
-      const a = tipPos(), P = line.geometry.attributes.position, reel = F.st === 'reel', sag = reel ? 0.02 : F.st === 'fly' ? 0.3 : 0.75; bob.position.set(F.bx, F.by, F.z); bob.rotation.z = Math.sin(t * 2) * 0.12; const far = reel ? [F.hx, F.hy, 0.4] : [F.bx, F.by + 0.2, F.z];
-      for (let i = 0; i < 20; i++) { const u = i / 19; P.setXYZ(i, lerp(a.x, far[0], u), lerp(a.y, far[1], u) - Math.sin(u * Math.PI) * sag, lerp(a.z, far[2], u)); } for (let i = 20; i < 26; i++) { const u = (i - 19) / 6; P.setXYZ(i, lerp(far[0], F.hx, u), lerp(far[1], F.hy, u), lerp(far[2], 0.4, u)); } P.needsUpdate = true; lureGlow.position.set(F.hx, F.hy, 0.4); if (F.hunt) { claw.position.set(F.hx, F.hy, 0.5); claw.scale.setScalar(1.5); claw.rotation.set(0, 0, Math.atan2(F.hy - a.y, F.hx - a.x)); } if (reel) bob.visible = false;
+      const a = tipPos(), P = line.geometry.attributes.position, reel = F.st === 'reel', sag = reel ? 0.02 : F.st === 'fly' ? 0.3 : F.deep ? 0.12 : 0.75; bob.position.set(F.bx, F.by, F.z); bob.rotation.z = Math.sin(t * 2) * 0.12; const far = reel ? [F.hx, F.hy, 0.4] : [F.bx, F.by + 0.2, F.z];
+      for (let i = 0; i < 20; i++) { const u = i / 19; P.setXYZ(i, lerp(a.x, far[0], u), lerp(a.y, far[1], u) - Math.sin(u * Math.PI) * sag, lerp(a.z, far[2], u)); } for (let i = 20; i < 26; i++) { const u = (i - 19) / 6; P.setXYZ(i, lerp(far[0], F.hx, u), lerp(far[1], F.hy, u), lerp(far[2], 0.4, u)); } P.needsUpdate = true; lureGlow.position.set(F.hx, F.hy, 0.4); if (F.hunt) { claw.position.set(F.hx, F.hy, 0.5); claw.scale.setScalar(1.5); claw.rotation.set(0, 0, F.st === 'wait' || F.st === 'bite' ? -Math.PI / 2 : Math.atan2(F.hy - a.y, F.hx - a.x)); if (F.st === 'wait' || F.st === 'bite') claw.scale.setScalar(0.9); } if (reel) bob.visible = false;
     }
     // the fish on the hook, then held up high
     const showing = F.st === 'show';
@@ -439,8 +440,8 @@ const GAME = (() => {
   function camera(dt, t) {
     let x = p.x + p.dir * 1.3, Z = S.zoom, y = p.y + lerp(3.5, 2.1, smooth(0, 12, p.x)) * (0.25 + Z * 0.75), z = Z, r = 3.2;
     if (p.on === 'boat') { x = p.x + (F.st === 'none' ? clamp(B.v * 0.25, -5, 5) : 0); y = 1 + Z * 1.1; z = Z * (1 + Math.abs(B.v) * 0.006 + (B.info.jet ? 0.03 : S.boat * 0.04)); if (B.info.sub) { z = Z; y = lerp(y, p.y + 0.7, clamp(B.dep / 3)); } } if (p.on === 'boat') r = Math.max(3.2, Math.abs(B.v) * 0.3); if (p.on === 'swim') { x = p.x + p.vx * 0.3; y = Math.min(1.2, p.y + 0.9); r = 4; }
-    if (F.st === 'fly') { x = p.x + p.dir * 4; y = 1.7; } if (F.st === 'wait' || F.st === 'bite' || F.st === 'reel') { const hh = WORLD.vh / 40 - 0.6, low = F.hy - 2.2, top = F.deep ? F.y0 + 2.6 : 4.4, span = (top - low) / 2; z = clamp(span / hh, Z, 1.7); x = (p.x + F.hx) / 2; y = Math.max((top + low) / 2, low + hh * 0.35); if (span / hh > 1.7) y = low + hh * 1.7; r = 2.6; }
-    if (F.st === 'show') { x = p.x; y = p.y + 1.9; z = clamp(0.8 + F.len * 0.07, 0.8, 1.4); r = 5; }
+    const dp = F.deep && deep(); if (F.st === 'fly') { x = p.x + p.dir * 4; y = dp ? p.y + 0.5 : 1.7; } if (F.st === 'wait' || F.st === 'bite' || F.st === 'reel') { const hh = WORLD.vh / 40 - 0.6, low = F.hy - 2.2, top = dp ? Math.max(F.y0, p.y) + 2.4 : 4.4, span = (top - low) / 2; z = clamp(span / hh, Z, 1.7); x = (p.x + F.hx) / 2; y = dp ? (top + low) / 2 : Math.max((top + low) / 2, low + hh * 0.35); if (span / hh > 1.7) y = low + hh * 1.7; r = 2.6; }
+    if (F.st === 'show') { x = p.x; y = p.y + (dp ? 1 : 1.9); z = clamp(0.8 + F.len * 0.07, 0.8, 1.4); r = 5; }
     if (G.mode === 'title') { x = 15 + Math.sin(t * 0.07) * 5; y = 1.9; z = Z; r = 1; }
     const lo = -78 + WORLD.halfW() * 0.6; x = Math.max(lo, x); { const want = p.on === 'boat' && G.mode === 'play' && !deep() ? (F.st === 'none' || F.st === 'charge' || F.st === 'show' ? 1 : 0.4) : 0; WORLD.murk = lerp(WORLD.murk, want, 1 - Math.exp(-dt * 2.2)); if (WORLD.murk < 0.002) WORLD.murk = 0; } const k = 1 - Math.exp(-dt * r); cam.x = lerp(cam.x, x, k); cam.y = lerp(cam.y, y, k); cam.zoom = lerp(cam.zoom, z, 1 - Math.exp(-dt * 2.4)); if (Math.abs(cam.zoom - z) < 0.004) cam.zoom = z; shake = Math.max(0, shake - dt);
     return { x: cam.x + Math.sin(t * 70) * shake * 0.25, y: cam.y + Math.cos(t * 63) * shake * 0.2, zoom: cam.zoom };
