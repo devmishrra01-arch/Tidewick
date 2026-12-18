@@ -179,12 +179,19 @@ nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px 0; background: 
 #prog { height: 18px; margin-top: 8px; padding: 3px; background: #0a1d22; } #prog i { background: repeating-linear-gradient(90deg, var(--sun) 0 12px, #ffdf80 12px 24px); } #reel.hot #prog i { background: repeating-linear-gradient(90deg, #ff6f52 0 12px, #ffb13d 12px 24px); } #reel.bad #prog i { background: #ff5a44; } #reel.bad { animation: shake .16s steps(2) infinite; } @keyframes shake { 0% { margin-left: -3px; } 50% { margin-left: 3px; } }
 #reel.hot { box-shadow: inset 0 0 0 4px #ffb13d, inset 0 0 0 8px #ff6f5266; } #rpops { position: absolute; left: 0; right: 0; top: 34px; pointer-events: none; } .rpop { position: absolute; left: 0; right: 0; text-align: center; font: 400 40px/1 'Jersey 10', sans-serif; color: #ffe27a; text-shadow: 0 3px 0 #0a1d22, 3px 0 0 #0a1d22, -3px 0 0 #0a1d22; animation: pop2 .9s forwards; } .rpop.round { color: #ff8a7a; font-size: 52px; } @keyframes pop2 { 0% { transform: scale(.4); } 18% { transform: translateY(-10px) scale(1.2); } 70% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
 #zoom { display: flex; gap: 6px; pointer-events: auto; } #zoom button { width: 44px; height: 44px; font-size: 24px; background: #143a43; clip-path: var(--px); } #zoom button:disabled { opacity: .45; }
+/* ---- hotbar ---- */
+.hr { flex: none; } .hr .purse { flex: none; }
+#hot { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); text-align: center; pointer-events: none; } #hot span { display: block; margin-bottom: 4px; font-size: 18px; text-shadow: 0 2px 0 #0f2a30, 2px 0 0 #0f2a30, -2px 0 0 #0f2a30, 0 -2px 0 #0f2a30; } #hot div { display: flex; gap: 5px; }
+#hot button { position: relative; width: 64px; height: 58px; padding: 0; background: #143a43; clip-path: var(--px); pointer-events: auto; touch-action: manipulation; } #hot .oh { margin-right: 12px; background: #2a3350; } #hot .on { background: #2f7683; box-shadow: inset 0 0 0 4px var(--sun); } #hot img { width: 60px; height: 40px; margin-top: 4px; image-rendering: pixelated; } #hot i { position: absolute; left: 7px; top: 3px; font-style: normal; font-size: 15px; color: var(--dim); } #hot b { position: absolute; right: 7px; bottom: 2px; font-size: 18px; color: var(--foam); text-shadow: 0 2px 0 #0f2a30, 2px 0 0 #0f2a30; }
+#prompt { bottom: 112px; } #hint { bottom: 112px; } #toasts { bottom: 164px; } .touch #hot { bottom: 16px; } .touch #toasts { bottom: 206px; } .menu.touch #hot { visibility: hidden; } .trio { display: grid; gap: 6px; } .trio .btn { min-height: 38px; padding: 4px 12px; font-size: 18px; } .news { margin-top: 22px; } select { font: inherit; color: var(--foam); background: #0a1d22; border: 3px solid #3f95a3; padding: 8px 12px; min-height: 48px; max-width: 100%; }
+@media (max-width: 1000px) { .touch #hot { bottom: 134px; } .touch #hot button { width: 50px; height: 48px; } .touch #hot img { width: 46px; height: 31px; } .touch #prompt, .touch #hint { bottom: 222px; } .touch #toasts { bottom: 276px; } }
+@media (max-height: 480px) { .touch #hot { bottom: auto; top: 78px; } .touch #hot span { display: none; } .touch #hot button { width: 42px; height: 40px; } .touch #hot img { width: 38px; height: 26px; } .touch #prompt, .touch #hint { bottom: 96px; } .touch #toasts { bottom: 150px; } }
 /* ---- beasts ---- */
-#swap { padding: 8px 14px; background: #143a43; } #swap.hunt { color: #ffb3a1; box-shadow: inset 0 0 0 3px #ff5a5a; } #buffs .beast { color: #ff9a8a; } #buffs .rare { color: #e3b3ff; } #card.r6 .rays::before { opacity: .5; } .ix.r6:not(.no), .detail.r6 { animation: beast 2s steps(8) infinite; } @keyframes beast { 50% { box-shadow: inset 0 0 0 6px #ff9a6a; } }
+#buffs .rare { color: #e3b3ff; } #card.r6 .rays::before { opacity: .5; } .ix.r6:not(.no), .detail.r6 { animation: beast 2s steps(8) infinite; } @keyframes beast { 50% { box-shadow: inset 0 0 0 6px #ff9a6a; } }
 /* ---- same brightness day and night, and nothing left dark after a tap ---- */
 #tl .box, #tr .box, #clock, #btns button, #buffs span { background: #143a43; } #prompt, #toasts div { background: #143a43; } #pad button { background: #1a4a56; } #pad .big { background: #ff6f52; }
 .touch #panel { background: none; animation: none; } .menu.touch #pad, .menu.touch #tl, .menu.touch #tr, .menu.touch #map, .menu.touch #prompt, .menu.touch #hint { visibility: hidden; }
-@media (max-width: 820px) { .touch #toasts { bottom: 290px; } } @media (max-width: 480px) { #bar { height: 60px; } #mark { top: 6px; } .r6 #mark { width: 84px; height: 56px; margin-left: -42px; top: 2px; } #pearl { top: 18px; } #warn { top: 8px; } }
+@media (max-width: 480px) { #bar { height: 60px; } #mark { top: 6px; } .r6 #mark { width: 84px; height: 56px; margin-left: -42px; top: 2px; } #pearl { top: 18px; } #warn { top: 8px; } }
 @media (prefers-reduced-motion: reduce) { #reel, #reel.bad, .bub { animation: none !important; } }
 </style>
 </head>
@@ -192,7 +199,7 @@ nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px 0; background: 
 <canvas id="game"></canvas>
 <div id="who" aria-hidden="true"></div>
 <div id="hud" class="off">
-  <div id="tl"><div class="box" id="coins">0</div><button class="box" id="lv"><span id="lvn">Level 1</span><span class="lb"><i id="lvb"></i></span></button><div class="box" id="store"></div><button class="box" id="swap" hidden></button><div id="buffs"></div></div>
+  <div id="tl"><div class="box" id="coins">0</div><button class="box" id="lv"><span id="lvn">Level 1</span><span class="lb"><i id="lvb"></i></span></button><div class="box" id="store"></div><div id="buffs"></div></div>
   <div id="map"><div id="sea"></div><div id="clock" class="box"><span id="dial"></span><span id="hour"></span><span id="evt"></span></div></div>
   <div id="tr"><div id="btns"><button data-p="bag">Bag</button><button data-p="gear">Items</button><button data-p="dex">Index</button><button data-p="quests">Quests</button><button data-p="online" id="bonline">Online</button><button data-p="menu">Settings</button></div><div class="box" id="track"></div><div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div></div>
   <div id="air" hidden><i></i></div>
@@ -205,6 +212,7 @@ nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px 0; background: 
   <div id="hint"></div>
   <div id="reel" class="box" hidden><div class="rtop"><span id="rstate"></span><span id="rounds"></span><b id="combo"></b></div><div id="bar"><i class="bub"></i><div id="zone"></div><div id="pearl" hidden></div><img id="mark" alt=""><div id="warn" hidden></div></div><div id="prog"><i></i></div><p id="rtext"></p><div id="rpops"></div></div>
   <div id="card" class="box" hidden></div>
+  <div id="hot"></div>
   <div id="pad"><div><button data-k="KeyA" aria-label="Left">◀</button><button data-k="KeyD" aria-label="Right">▶</button><button data-k="KeyS" aria-label="Down">▼</button><button data-k="KeyW" aria-label="Up">▲</button></div><div><button data-k="KeyE">Use</button><button data-k="Space">Jump</button><button class="big" data-k="KeyF">Fish</button></div></div>
 </div>
 <div id="title"><div><h1>Tidewick</h1><p>Cast off the dock, sell your catch, sail somewhere stranger.</p></div><div><div class="go" id="go"></div><p id="how1"></p></div></div>

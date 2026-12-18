@@ -84,6 +84,7 @@ const NET = (() => {
   // ---- joining and leaving -------------------------------------------------
   N.on = () => N.state === 'on';
   N.join = async code => {
+    if (GAME.creative) return UI.toast('Creative mode is a solo world. Play online from your normal game.', 'bad');
     if (N.state === 'joining') return; N.leave(); code = codeOf(code); const go = ++tries; N.state = 'joining'; N.code = code; N.why = ''; if (!N.name) N.setName('Fisher');
     const open = pickLink(); let l = null, late = false;
     const lost = () => { if (go !== tries) return; N.leave(); N.state = 'none'; N.why = 'lost'; UI.netChanged(); };
@@ -100,7 +101,7 @@ const NET = (() => {
   const r2 = v => Math.round(v * 100) / 100;
   function pack() {
     const G = GAME, S = G.S, p = G.p, F = G.F, B = G.B, f = ST.indexOf(F.st);
-    return { v: 1, n: N.name, l: G.level().l, k: S.look, o: p.on[0], x: r2(p.x), y: r2(p.y), d: p.dir, vx: r2(p.vx), vy: r2(p.vy), a: p.ground ? 0 : 1, u: p.under ? 1 : 0, r: GAME.rodI(), b: B && p.on === 'boat' ? [S.boat, r2(B.x), r2(B.v), B.dir] : 0, f, h: f > 1 && f < 6 ? [r2(F.bx || p.x), r2(F.hx || p.x), r2(F.hy || 0)] : 0, c: f === 6 && F.c ? [F.c.id, F.c.mut || '', r2(F.c.ratio)] : 0, s: [sayI, sayN], w: began };
+    return { v: 1, n: N.name, l: G.level().l, k: S.look, o: p.on[0], x: r2(p.x), y: r2(p.y), d: p.dir, vx: r2(p.vx), vy: r2(p.vy), a: p.ground ? 0 : 1, u: p.under ? 1 : 0, r: GAME.rodI(), b: B && p.on === 'boat' ? [S.boat, r2(B.x), r2(B.v), B.dir, r2(B.dep || 0)] : 0, f, h: f > 1 && f < 6 ? [r2(F.bx || p.x), r2(F.hx || p.x), r2(F.hy || 0)] : 0, c: f === 6 && F.c ? [F.c.id, F.c.mut || '', r2(F.c.ratio)] : 0, s: [sayI, sayN], w: began };
   }
   function push() {
     if (!link || GAME.mode !== 'play') return; const g = pack(), key = JSON.stringify(g), now = performance.now(); if (key === sent && now - sentAt < 2000) return; sent = key; sentAt = now;
@@ -115,7 +116,7 @@ const NET = (() => {
   function read(g) {
     if (!g || typeof g !== 'object' || g.v !== 1) return null; const x = num(g.x, -80, 1010), arr = v => (Array.isArray(v) ? v : null), b = arr(g.b), h = arr(g.h), c = arr(g.c), s = arr(g.s) || [0, 0], e = arr(g.e), z = arr(g.z);
     const o = { n: clean(g.n) || 'Fisher', l: Math.round(num(g.l, 1, TW.MAXLV, 1)), k: safeLook(g.k), o: 'fsb'.includes(g.o) && g.o ? g.o[0] : 'f', x, y: num(g.y, -60, 20), d: g.d < 0 ? -1 : 1, vx: num(g.vx, -60, 60), vy: num(g.vy, -30, 30), a: !!g.a, u: !!g.u, r: Math.round(num(g.r, 0, TW.RODS.length - 1)), f: ST[Math.round(num(g.f, 0, 6))], s: [Math.round(num(s[0], 0, SAY.length - 1)), num(s[1], 0, 1e9)], w: num(g.w, 0, 1e15, 1e15), t: num(g.t, 0, 24, -1) };
-    o.b = b ? [Math.round(num(b[0], 0, TW.BOATS.length - 1)), num(b[1], 0, 1010), num(b[2], -60, 60), b[3] < 0 ? -1 : 1] : null; if (o.o === 'b' && !o.b) o.o = 'f';
+    o.b = b ? [Math.round(num(b[0], 0, TW.BOATS.length - 1)), num(b[1], 0, 1010), num(b[2], -60, 60), b[3] < 0 ? -1 : 1, num(b[4], 0, 14)] : null; if (o.o === 'b' && !o.b) o.o = 'f';
     o.h = h ? [num(h[0], x - 40, x + 40, x), num(h[1], x - 40, x + 40, x), num(h[2], -60, 10)] : null; o.c = c && Object.hasOwn(TW.fish, c[0]) ? [c[0], Object.hasOwn(TW.MUTS, c[1]) ? c[1] : '', num(c[2], 0.3, 3, 1)] : null; o.e = e && Object.hasOwn(TW.EVENTS, e[0]) ? [e[0], num(e[1], 0, TW.EVENTS[e[0]].hours)] : null; o.z = z && Object.hasOwn(TW.SEA_EVENTS, z[0]) ? [z[0], num(z[1], 0, TW.SEA_EVENTS[z[0]].hours)] : null; return o;
   }
   function hear(id, raw) {
@@ -153,7 +154,7 @@ const NET = (() => {
     dressUp(q); const g = q.g, age = Math.min(0.3, (performance.now() - q.at) / 1000), sm = 1 - Math.exp(-dt * 11), z = -0.5 - q.side * 0.22; q.ft = (q.ft || 0) + dt; let q0 = {}, rodA = 1.15, bend = 0, rod = true, tilt = 0, yaw; const boat = g.o === 'b' && q.boat;
     q.yaw = lerp(q.yaw, g.d * 1.12, 1 - Math.exp(-dt * 12)); yaw = q.yaw; q.z = boat ? -1.7 - q.side * 0.9 : z;
     if (boat) {
-      const i = q.boat.info, L = i.len * 0.36, bx = g.b[1] + g.b[2] * age; q.bx = Math.abs(q.bx - bx) > 14 ? bx : lerp(q.bx, bx, sm); q.by = lerp(q.by, g.b[3] > 0 ? 0 : Math.PI, 1 - Math.exp(-dt * 4)); const a = wave(q.bx - L, q.z, t), b = wave(q.bx + L, q.z, t), y = (a + b) / 2 + 0.08; tilt = Math.atan2(b - a, L * 2);
+      const i = q.boat.info, L = i.len * 0.36, bx = g.b[1] + g.b[2] * age; q.bx = Math.abs(q.bx - bx) > 14 ? bx : lerp(q.bx, bx, sm); q.by = lerp(q.by, g.b[3] > 0 ? 0 : Math.PI, 1 - Math.exp(-dt * 4)); const a = wave(q.bx - L, q.z, t), b = wave(q.bx + L, q.z, t), y = (a + b) / 2 + 0.08 - (q.dep = lerp(q.dep || 0, g.b[4], sm)); tilt = Math.atan2(b - a, L * 2);
       q.boat.position.set(q.bx, y, q.z); q.boat.rotation.order = 'ZYX'; q.boat.rotation.set(0, q.by, tilt); q.x = q.bx + i.stand * Math.cos(q.by); q.y = y + i.deck; if (q.boat.oars) { q.row = (q.row || 0) + (Math.abs(g.b[2]) > 0.5 ? dt * 5.5 : 0); q.boat.oars.forEach((o, j) => { o.rotation.y = Math.sin(q.row) * 0.5 * (j ? -1 : 1); o.rotation.x = (j ? 1 : -1) * Math.cos(q.row) * 0.22; }); }
     } else { const x = g.x + g.vx * age, y = g.a || g.o === 's' ? g.y + g.vy * age : g.y; if (Math.abs(q.x - x) > 12) { q.x = x; q.y = y; } q.x = lerp(q.x, x, sm); q.y = lerp(q.y, y, sm); }
     const near = Math.abs(q.x - GAME.cam.x) < WORLD.halfW() * GAME.cam.zoom + 4, sp = Math.abs(g.vx); q.seen = near; q.me.root.visible = near; if (q.boat && !near) q.boat.visible = false; const out = near && g.h && ['fly', 'wait', 'bite', 'reel'].includes(g.f); q.line.visible = q.bob.visible = !!out; if (!near) { q.rod.visible = false; if (q.fish) q.fish.visible = false; return; }

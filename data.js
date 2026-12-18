@@ -104,6 +104,7 @@ const TW = (() => {
   BEAST(12, 6.4, 'white', 'Great White Shark', 2, 6, 1500, 1100, 'a', 0.25, 0.75, 'shark', ['#5d6f80', '#ffffff', '#4a5a6a', '#26313c'], 'plain');
   BEAST(13, 6, 'goblin', 'Goblin Shark', 3, 6, 3800, 210, 'a', 0.45, 0.85, 'goblin', ['#e0a2a6', '#f9dcd6', '#c97f8c', '#8f4656'], 'plain');
   BEAST(15, 9, 'kraken', 'Colossal Squid', 4, 6, 9500, 495, 'a', 0.4, 0.85, 'kraken', ['#b8352f', '#f08a6c', '#8c2230', '#ffd98a'], 'spots');
+  BEAST(13, 6.2, 'vtiger', 'Volcanic Tiger Shark', 4, 6, 8200, 640, 'a', 0.3, 0.75, 'shark', ['#33222a', '#ff8a3c', '#241820', '#ff5a1c'], 'lava'); FISH[FISH.length - 1].ev = 'volcano';
   // these three only show up while their own sea has its event
   const SEA = (ev, pull, ...a) => { F(...a); Object.assign(FISH[FISH.length - 1], { ev, pull }); };
   SEA('bloom', 1.3, 'bloomfin', 'Bloomfin', 2, 3, 760, 8, 'a', 0, 1, 'angel', ['#4fd07a', '#eaffc2', '#b6f25a', '#fff27a'], 'glowline');
@@ -117,6 +118,7 @@ const TW = (() => {
     albino: { name: 'Albino', mult: 1.8, p: 0.022, col: '#ffd9dc', tip: 'Twice as likely at night, 4× in Ghost Fog' },
     silver: { name: 'Silver', mult: 2.6, p: 0.011, col: '#dbe8f5', tip: '2.5× as likely in a storm' },
     gold: { name: 'Gold', mult: 5, p: 0.0035, col: '#ffd24a', tip: '3× as likely at sunrise and sunset' },
+    tiger: { name: 'Tiger Striped', mult: 2.2, p: 0, col: '#ff9a3c', tip: 'Only with the Striped Tiger Gauntlets on' },
   };
   const isNight = h => h >= 19.5 || h < 5.2;
   const isGolden = h => (h >= 5.2 && h < 7.4) || (h >= 17 && h < 19.5);
@@ -147,6 +149,7 @@ const TW = (() => {
     { id: 2, name: 'Marlowe Trawler', cost: 5600, speed: 18, biome: 3, tip: 'A warm cabin and a thick hull. Reaches Frostdrift.' },
     { id: 3, name: 'Nightjar Cutter', cost: 23000, speed: 25, biome: 4, tip: 'Big lamps and deep nerve. Reaches the Hollow Deep.' },
     { id: 4, jet: true, name: 'Comet Jetski', cost: 4200, speed: 42, biome: 1, tip: 'Super fast. Goes as far out as your best boat can.' },
+    { id: 5, sub: 14, jet: true, hold: 12, name: 'Barnacle Submarine', cost: 9800, speed: 7, biome: 1, tip: 'Slow, but it dives to 14 m and holds 12 more fish while you are in it.' },
   ];
   const reachOf = (i, owned) => (BOATS[i].jet ? Math.max(1, ...owned.map(o => BOATS[o].biome)) : BOATS[i].biome);
   const STORAGE = [{ n: 8, cost: 0, name: 'Tin bucket' }, { n: 12, cost: 90, name: 'Wicker creel' }, { n: 18, cost: 420, name: 'Ice box' }, { n: 26, cost: 1600, name: 'Cooler chest' }, { n: 36, cost: 5400, name: 'Chilled crate' }, { n: 50, cost: 21000, name: 'Walk-in hold' }];
@@ -193,6 +196,7 @@ const TW = (() => {
   function makeFish(f, biome, env, sizeUp = 0) {
     const ratio = Math.min(3.2, Math.max(0.4, Math.exp(gauss() * 0.34 + sizeUp)));
     let mut = ''; for (const id of ['gold', 'silver', 'albino']) if (rnd() < mutChance(id, env, f.r)) { mut = id; break; }
+    if (mut !== 'gold' && !f.beast && env.tiger && rnd() < env.tiger) mut = 'tiger';
     return { id: f.id, kg: +(f.kg * ratio).toFixed(2), ratio: +ratio.toFixed(3), mut, b: biome };
   }
   // Every rod has a best rarity it can land in its own sea. Past that sea it lands far less.
@@ -284,7 +288,21 @@ const TW = (() => {
       { say: 'Every sea has one fish the others are afraid of. Land a Legendary, any sea.', catch: { r: 4 }, n: 1, pay: 6000, t: 'Catch a Legendary fish' },
       { say: 'Want to know a secret? The rarest fish alive is not out there. It lives under our own dock. I saw it once.', catch: { id: 'spirit' }, n: 1, pay: 25000, t: 'Catch The Tidewick Spirit' }] },
   };
-  const matches = (c, want, env) => (!want.id || c.id === want.id) && (want.b === undefined || c.b === want.b) && (!want.night || isNight(env.hour)) && (!want.event || !!env.event) && (!want.ev || env.event === want.ev) && (!want.mid || c.mut === want.mid) && (!want.r || fish[c.id].r >= want.r) && (!want.mut || !!c.mut) && (!want.size || sizeOf(c.ratio) >= want.size);
+  Object.assign(NPCS, {
+    tiger: { name: 'Tiger Hunter', role: 'has chased stripes his whole life', quests: [
+      { say: 'When the volcano in the Hollow Deep wakes, a shark with burning stripes comes up. A Volcanic Tiger Shark. Land it with a Beast Hunter and my gauntlets are yours.', catch: { id: 'vtiger' }, n: 1, pay: 8000, item: 'tigerglove', t: 'Hunt a Volcanic Tiger Shark' },
+      { say: 'Now wear them. Show me ten catches with proper stripes.', catch: { mid: 'tiger' }, n: 10, pay: 30000, t: 'Catch 10 Tiger Striped fish' }] },
+    pip: { name: 'Pip', role: 'only likes tiny things', quests: [
+      { say: 'Everybody wants big fish. Boring! Catch me three Tiny ones and you can have my bell.', catch: { tiny: 1 }, n: 3, pay: 120, item: 'bell', t: 'Catch 3 Tiny fish' },
+      { say: 'Seahorses are the best fish because they forgot how to be fish. Two, please!', catch: { id: 'dapple' }, n: 2, pay: 200, t: 'Catch 2 Dapple Seahorses' }] },
+    rosa: { name: 'Rosa', role: 'grows things that glow', quests: [
+      { say: 'Some days the Kelp Forest fills with spores and the Bloomfin comes out to eat them. Catch one for me.', catch: { id: 'bloomfin' }, n: 1, pay: 1200, item: 'sporelamp', t: 'Catch a Bloomfin in a Spore Bloom' },
+      { say: 'They say a fish lives in the lava light. If you ever see it burn, catch it.', catch: { id: 'blazing' }, n: 1, pay: 15000, t: 'Catch a Blazing Fish' }] },
+    nils: { name: 'Old Nils', role: 'listens to the ice', quests: [
+      { say: 'In a Whiteout the Lancers ride the snow. I lost my hook to one. Catch it and keep the hook.', catch: { id: 'lancer' }, n: 1, pay: 2600, item: 'frosthook', t: 'Catch a Whiteout Lancer' },
+      { say: 'Sit in Frostdrift after dark and fish. Six will do. You will hear it too.', catch: { b: 3, night: 1 }, n: 6, pay: 5200, t: 'Catch 6 fish in Frostdrift at night' }] },
+  });
+  const matches = (c, want, env) => (!want.tiny || sizeOf(c.ratio) === 0) &&  (!want.id || c.id === want.id) && (want.b === undefined || c.b === want.b) && (!want.night || isNight(env.hour)) && (!want.event || !!env.event) && (!want.ev || env.event === want.ev) && (!want.mid || c.mut === want.mid) && (!want.r || fish[c.id].r >= want.r) && (!want.mut || !!c.mut) && (!want.size || sizeOf(c.ratio) >= want.size);
   function boardFor(maxBiome) { // three orders a day, for fish you can reach
     const out = [], used = {};
     for (let i = 0; i < 3; i++) {
@@ -327,6 +345,11 @@ const TW = (() => {
     idol: { kind: 'gear', name: 'Tide Idol', text: '+35% mutation chance', fx: { mut: 0.35 }, b: 2 },
     hook: { kind: 'gear', name: 'Whalebone Hook', text: 'Fish are about 12% heavier', fx: { size: 0.11 }, b: 3 },
     pearl: { kind: 'gear', name: 'Black Pearl', text: '+25% luck', fx: { luck: 0.25 }, b: 4 },
+    // prizes from people on the island. Never found in chests and never sold
+    tigerglove: { kind: 'gear', quest: 1, name: 'Striped Tiger Gauntlets', text: '25% of your catches come up Tiger Striped, worth 2.2×', fx: { tiger: 0.25 }, b: 4 },
+    bell: { kind: 'gear', quest: 1, name: 'Tiny Bell', text: '+20% bite speed', fx: { lure: 0.2 }, b: 0 },
+    sporelamp: { kind: 'gear', quest: 1, name: 'Spore Lantern', text: '+18% luck', fx: { luck: 0.18 }, b: 2 },
+    frosthook: { kind: 'gear', quest: 1, name: 'Frost Hook', text: 'Fish are about 10% heavier, +20% mutation chance', fx: { size: 0.1, mut: 0.2 }, b: 3 },
     chum: { kind: 'use', name: 'Chum Bucket', text: 'Bites come twice as fast for 3 minutes', secs: 180, cost: 180, b: 0 },
     tea: { kind: 'use', name: 'Steady Tea', text: '+6% reel bar width for 4 minutes', secs: 240, cost: 240, b: 0 },
     luck: { kind: 'use', name: 'Luck Totem', text: '+60% luck for 4 minutes', secs: 240, b: 1 },
@@ -344,7 +367,7 @@ const TW = (() => {
   function lootFor(b, owned, big) { if (b < 2) return crateFor(b); // what one chest holds. Wreck chests (big) hold two finds
     const out = [{ coins: Math.round([0, 70, 190, 560, 1400][b] * (0.7 + rnd() * 0.6) * (big ? 1.6 : 1)) }], seen = [...owned];
     for (let i = 0; i < (big ? 2 : 1); i++) {
-      const gear = ids(t => t.kind === 'gear' && t.b <= b && !t.cost).filter(g => !seen.includes(g)), r = rnd();
+      const gear = ids(t => t.kind === 'gear' && t.b <= b && !t.cost && !t.quest).filter(g => !seen.includes(g)), r = rnd();
       if (r < 0.2 && gear.length) { const g = pick(gear, () => 1); seen.push(g); out.push({ id: g }); } else if (r < 0.58) out.push({ id: pick(['luck', 'gild', 'sky', 'chum', 'tea'], t => ({ luck: 4, gild: 2.5, sky: 2, chum: 2, tea: 2 }[t])) }); else out.push({ id: pick(ids(t => t.kind === 'art' && (t.from || t.b) === b), t => 1 / ITEMS[t].pay) });
     }
     return out;

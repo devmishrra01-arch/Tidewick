@@ -145,9 +145,9 @@ const WORLD = (() => {
       vec2 b = mod(floor(vU * res), 4.0); float bx = mod(b.x, 2.0), by = mod(b.y, 2.0); float o = (mod(bx * 2.0 + by * 3.0, 4.0) * 4.0 + mod(floor(b.x / 2.0) * 2.0 + floor(b.y / 2.0) * 3.0, 4.0)) / 16.0 - 0.47;
       c = floor(clamp(c, 0.0, 1.0) * 34.0 + 0.5 + o * 0.8) / 34.0; gl_FragColor = vec4(c, 1.0); }`);
   const upM = pass({ t: { value: null }, off: { value: new THREE.Vector2() }, k: { value: new THREE.Vector2(1, 1) } }, 'uniform sampler2D t; uniform vec2 off, k; void main(){ gl_FragColor = vec4(texture2D(t, vU * k + off).rgb, 1.0); }');
-  let finRT, low = 0, pw = 480, ph = 270; api.fit = 1; api.murk = 0; api.heat = 0; api.white = 0; api.bloom = 0;
+  let frameNo = 0, finRT, low = 0, pw = 480, ph = 270; api.fit = 1; api.murk = 0; api.heat = 0; api.white = 0; api.bloom = 0;
   // for slower computers: bigger pixels and a smaller shadow map
-  api.slower = () => { if (low) return; low = 1; sun.shadow.mapSize.set(512, 512); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } size(); };
+  api.slower = () => { if (low > 1) return; if (++low > 1) return size(); sun.shadow.mapSize.set(512, 512); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } size(); };
 
   function size() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr); if (w < 2 || h < 2) return;
@@ -165,7 +165,7 @@ const WORLD = (() => {
 
   let surf, vol, rain, snow, parts;
   function init(canvas) {
-    R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); R.autoClear = false; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; api.R = R;
+    R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); R.autoClear = false; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; /* shadows are the dearest part of a frame, so they refresh every other one */ R.shadowMap.type = THREE.PCFShadowMap; api.R = R;
     scene = api.scene = new THREE.Scene(); cam = api.cam3 = new THREE.OrthographicCamera(-12, 12, 7, -7, 0.1, 120);
     hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const s = sun.shadow.camera; s.left = -22; s.right = 22; s.top = 16; s.bottom = -16; s.near = 1; s.far = 90; sun.shadow.bias = -0.0016; sun.shadow.normalBias = 0.035; scene.add(sun, sun.target);
@@ -232,9 +232,9 @@ const WORLD = (() => {
     // things that stand out of the water far behind
     for (let i = 0; i < 2; i++) {
       const x = x0 + 5 + r() * 30, z = -8.2 - r() * 1.2, b = TW.biomeAt(x), w = 1 + r() * 1.6; if (x < 60) continue;
-      if (b === 0) B.rock(x, 0.2, z, w * 1.3, w * 1.2, 1.4, '#8d8790').rock(x + w * 0.6, 0, z + 0.4, w, w * 0.6, 1, '#7d7884').ball(x, w * 0.65, z, w * 0.8, 0.3, 1, '#74b355');
+      if (b === 0) B.rock(x, 0.2, z, w * 1.3, w * 1.2, 1.4, '#8d8790').rock(x + w * 0.6, 0, z + 0.4, w, w * 0.6, 1, '#7d7884').ball(x, 0.2 + w * 0.48, z, w * 0.8, 0.3, 1, '#74b355');
       if (b === 1) { B.ball(x, -0.2, z, 4.2, 1.1, 2, '#f2dfae'); tree(B, x - 0.6, 0.25, z, 0.65, 'palm'); tree(B, x + 0.5, 0.2, z, 0.45, 'palm'); }
-      if (b === 2) { B.rock(x, 0.8, z, w * 1.1, w * 2.4, 1.6, '#5f665e').ball(x, w * 1.7, z, w * 0.9, 0.5, 1.2, '#4e7f3a'); if (r() > 0.4) tree(B, x, w * 1.7, z, 0.5, 'pine'); }
+      if (b === 2) { B.rock(x, 0.8, z, w * 1.1, w * 2.4, 1.6, '#5f665e').rock(x + 0.1, -0.15, z + 0.1, w * 1.7, w * 1.3, 2, '#565d57').rock(x - w * 0.6, -0.1, z + 0.4, w * 0.8, w * 0.7, 1.2, '#666d63').ball(x, 0.76 + w, z, w * 0.75, 0.5, 1.2, '#4e7f3a'); if (r() > 0.4) tree(B, x, 0.78 + w, z, 0.5, 'pine'); } // grass and tree sit on the real top of the rock
       if (b === 3) B.rock(x, 0.4, z, w * 2.3, w * 2, 1.8, '#e9f8ff').rock(x + w, 0.2, z + 0.5, w * 1.3, w * 1.3, 1.4, '#bfe4f7').rock(x, -1.6, z, w * 2.2, 3, 1.6, '#86c4ea');
       if (b === 4) B.cone(x, 1.2, z, w * 0.6, 4 + r() * 3, '#2c2748', { n: 5, rz: (r() - 0.5) * 0.5 }).cone(x + 0.7, 0.6, z, w * 0.4, 2.6, '#3d3760', { n: 5, rz: -0.3 }).ball(x + 0.1, 1.4, z + 0.6, 0.25, 0.25, 0.25, '#48f0d8', { g: 2.5 });
     }
@@ -248,6 +248,7 @@ const WORLD = (() => {
     { id: 'yard', x: -6.5, npc: 'inga', label: 'Shipyard', at: 'Inga' }, { id: 'market', x: -18, npc: 'sela', label: 'Fish market', at: 'Sela' }, { id: 'tackle', x: -29, npc: 'ravi', label: 'Tackle shop', at: 'Ravi' },
     { id: 'board', x: -38.5, label: 'Order board' }, { id: 'hatchery', x: -49, npc: 'nell', label: 'Hatchery', at: 'Nell' }, { id: 'home', x: -59, label: 'Your cottage' },
     { id: 'bo', x: 6, npc: 'bo', quest: 1 }, { id: 'mara', x: -23.4, npc: 'mara', quest: 1 }, { id: 'juno', x: -43, npc: 'juno', quest: 1 }, { id: 'finn', x: -66, npc: 'finn', quest: 1 },
+    { id: 'tiger', x: -12.2, npc: 'tiger', quest: 1 }, { id: 'pip', x: -33.8, npc: 'pip', quest: 1 }, { id: 'rosa', x: -53.6, npc: 'rosa', quest: 1 }, { id: 'nils', x: -72.5, npc: 'nils', quest: 1 },
   ];
   function house(B, x, z, w, h, d, wall, roof, o = {}) {
     const y = LAND - 0.1, zf = z + d / 2, trim = o.trim || '#f7ecd2';
@@ -386,8 +387,8 @@ const WORLD = (() => {
     // ground strips
     const c0 = Math.floor((sx - hw - 2) / CH), c1 = Math.floor((sx + hw + 2) / CH); for (let c = c0; c <= c1; c++) if (!chunks.has(c) && c >= -3 && c < 27) chunks.set(c, chunk(c)); for (const [c, m] of chunks) m.visible = c >= c0 && c <= c1;
     stepParts(dt, 0.5 + now.ak * 0.7 * (1 - now.night * 0.6));
-    blit(skyMat, bgRT); copyM.uniforms.t.value = bgRT.texture; R.setRenderTarget(rt); R.clear(true, true, false); blit(copyM, rt); R.render(scene, cam);
-    brightM.uniforms.t.value = rt.texture; blit(brightM, b1); for (let i = 0; i < 2; i++) { blurM.uniforms.t.value = b1.texture; blurM.uniforms.d.value.set((1 + i) / b1.width, 0); blit(blurM, b2); blurM.uniforms.t.value = b2.texture; blurM.uniforms.d.value.set(0, (1 + i) / b1.height); blit(blurM, b1); }
+    blit(skyMat, bgRT); copyM.uniforms.t.value = bgRT.texture; R.setRenderTarget(rt); R.clear(true, true, false); blit(copyM, rt); R.shadowMap.needsUpdate = frameNo++ % (low ? 3 : 2) === 0; R.render(scene, cam);
+    brightM.uniforms.t.value = rt.texture; blit(brightM, b1); for (let i = 0; i < (low > 1 ? 1 : 2); i++) { blurM.uniforms.t.value = b1.texture; blurM.uniforms.d.value.set((1 + i) / b1.width, 0); blit(blurM, b2); blurM.uniforms.t.value = b2.texture; blurM.uniforms.d.value.set(0, (1 + i) / b1.height); blit(blurM, b1); }
     finU.t.value = rt.texture; finU.z.value = rt.depthTexture; finU.g.value = b1.texture; blit(finM, finRT);
     upM.uniforms.t.value = finRT.texture; upM.uniforms.off.value.set((1 + rx) / W, (1 + ry) / H); blit(upM, null);
   }
