@@ -110,17 +110,18 @@ const WORLD = (() => {
     }`,
   });
   // the glassy front cut of the sea
-  const volU = { uT: U.uT, uStorm: U.uStorm, uShal: sky.uShal, uDeep: sky.uDeep, uLit: sky.uLit, uSunC: sky.uSunC, uRay: uf(1), uLP: { value: lp }, uLC: { value: lc }, uNight: U.uNight };
+  const volU = { uT: U.uT, uStorm: U.uStorm, uShal: sky.uShal, uDeep: sky.uDeep, uLit: sky.uLit, uSunC: sky.uSunC, uRay: uf(1), uLP: { value: lp }, uLC: { value: lc }, uNight: U.uNight, uMurk: uf(0) };
   const volMat = new THREE.ShaderMaterial({
     uniforms: volU, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `uniform float uT; varying vec3 vW; varying float vTop; ${WAVE} void main(){ vec4 w = modelMatrix * vec4(position.x, 0.0, 0.0, 1.0); w.z = 1.46; vTop = wave(w.xz, uT); w.y = mix(-70.0, vTop, position.y); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying vec3 vW; varying float vTop; uniform float uT, uLit, uRay, uNight; uniform vec3 uShal, uDeep, uSunC; ${LIGHTS} ${NOISE}
+    fragmentShader: `varying vec3 vW; varying float vTop; uniform float uT, uLit, uRay, uNight, uMurk; uniform vec3 uShal, uDeep, uSunC; ${LIGHTS} ${NOISE}
     void main() {
       float d = max(0.0, vTop - vW.y); float f = 1.0 - exp(-d * 0.075);
       float a = mix(0.3, 0.66, f); vec3 col = mix(uShal, uDeep, 1.0 - exp(-d * 0.11)) * uLit; vec3 add = vec3(0.0);
       float rx = vW.x + vW.y * 0.42; float ray = vn(vec2(rx * 0.55 + uT * 0.05, uT * 0.12)) * vn(vec2(rx * 1.7 - uT * 0.09, 4.0 + uT * 0.1)); ray = floor(smoothstep(0.2, 0.62, ray) * 4.0 + 0.5) / 4.0;
       add += uSunC * ray * uRay * exp(-d * 0.15) * 0.34;
-      for (int i = 0; i < ${N_LIGHT}; i++) { vec2 r = vW.xy - uLP[i].xy; r.y *= 0.8; float k = exp(-dot(r, r) * 0.085) * uLP[i].w; add += uLC[i] * k * 0.16 * mix(0.5, 1.0, uNight); a *= 1.0 - 0.45 * min(1.0, k); }
+      a = mix(a, 0.993, uMurk * smoothstep(0.15, 2.4, d + vn(vec2(vW.x * 0.5 + uT * 0.12, vW.y * 0.9)) * 0.7 - 0.35)); // from a boat the water hides what is below
+      for (int i = 0; i < ${N_LIGHT}; i++) { vec2 r = vW.xy - uLP[i].xy; r.y *= 0.8; float k = exp(-dot(r, r) * 0.085) * uLP[i].w * (1.0 - max(0.0, uMurk - 0.6) * 2.5); add += uLC[i] * k * 0.16 * mix(0.5, 1.0, uNight); a *= 1.0 - 0.45 * min(1.0, k); }
       float foam = step(d, 0.07); col = mix(col, vec3(0.9, 0.98, 1.0) * (uLit * 0.95 + 0.07), foam); a = mix(a, 0.95, foam);
       add += uShal * uLit * exp(-d * 3.2) * 0.3;
       gl_FragColor = vec4(col * a + add, a);
@@ -133,26 +134,27 @@ const WORLD = (() => {
   const brightM = pass({ t: { value: null }, px: { value: new THREE.Vector2() } }, `uniform sampler2D t; uniform vec2 px; void main(){ vec3 c = vec3(0.0); for (int i = 0; i < 4; i++) { vec2 o = vec2(i < 2 ? -1.0 : 1.0, mod(float(i), 2.0) * 2.0 - 1.0); vec3 s = min(texture2D(t, vU + o * px).rgb, vec3(6.0)); c += s * smoothstep(0.85, 1.9, max(s.r, max(s.g, s.b))); } gl_FragColor = vec4(c * 0.25, 1.0); }`);
   const blurM = pass({ t: { value: null }, d: { value: new THREE.Vector2() } }, `uniform sampler2D t; uniform vec2 d; void main(){ vec3 c = texture2D(t, vU).rgb * 0.2; for (int i = 1; i < 5; i++) { float f = float(i); c += (texture2D(t, vU + d * f).rgb + texture2D(t, vU - d * f).rgb) * (0.19 - f * 0.036); } gl_FragColor = vec4(c, 1.0); }`);
   // outlines, glow, tone mapping, then a soft limit on colours with an ordered dither
-  const finU = { t: { value: null }, z: { value: null }, g: { value: null }, px: { value: new THREE.Vector2() }, res: { value: new THREE.Vector2() }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uVig: uf(0.3) };
-  const finM = pass(finU, `uniform sampler2D t, z, g; uniform vec2 px, res; uniform vec3 uWarm; uniform float uVig;
+  const finU = { t: { value: null }, z: { value: null }, g: { value: null }, px: { value: new THREE.Vector2() }, res: { value: new THREE.Vector2() }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uVig: uf(0.3), uHide: uf(0), uTopV: uf(0), uSoft: uf(0.1) };
+  const finM = pass(finU, `uniform sampler2D t, z, g; uniform vec2 px, res; uniform vec3 uWarm; uniform float uVig, uHide, uTopV, uSoft;
     float dz(vec2 o){ return texture2D(z, vU + o * px).r * 119.9; }
     vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
     void main(){ vec3 c = texture2D(t, vU).rgb; float d = dz(vec2(0.0)); float m = min(min(dz(vec2(1, 0)), dz(vec2(-1, 0))), min(dz(vec2(0, 1)), dz(vec2(0, -1))));
-      float e = smoothstep(0.45, 1.1, d - m); c *= 1.0 - e * 0.5; // the pixel just behind an edge goes dark
+      float e = smoothstep(0.45, 1.1, d - m) * (1.0 - uHide * smoothstep(0.0, uSoft, uTopV - vU.y)); c *= 1.0 - e * 0.5; // the pixel just behind an edge goes dark
       c += texture2D(g, vU).rgb * 0.85; c *= uWarm; vec2 q = vU - 0.5; c *= 1.0 - dot(q, q) * uVig;
       c = aces(c * 0.82); c = pow(c, vec3(0.4545)); c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.14);
       vec2 b = mod(floor(vU * res), 4.0); float bx = mod(b.x, 2.0), by = mod(b.y, 2.0); float o = (mod(bx * 2.0 + by * 3.0, 4.0) * 4.0 + mod(floor(b.x / 2.0) * 2.0 + floor(b.y / 2.0) * 3.0, 4.0)) / 16.0 - 0.47;
       c = floor(clamp(c, 0.0, 1.0) * 34.0 + 0.5 + o * 0.8) / 34.0; gl_FragColor = vec4(c, 1.0); }`);
   const upM = pass({ t: { value: null }, off: { value: new THREE.Vector2() }, k: { value: new THREE.Vector2(1, 1) } }, 'uniform sampler2D t; uniform vec2 off, k; void main(){ gl_FragColor = vec4(texture2D(t, vU * k + off).rgb, 1.0); }');
-  let finRT, low = 0;
+  let finRT, low = 0, pw = 480, ph = 270; api.fit = 1; api.murk = 0; api.heat = 0; api.white = 0; api.bloom = 0;
   // for slower computers: bigger pixels and a smaller shadow map
   api.slower = () => { if (low) return; low = 1; sun.shadow.mapSize.set(512, 512); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } size(); };
 
   function size() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr); if (w < 2 || h < 2) return;
-    scale = Math.max(1, Math.round(h / 290)) + low; if (w / scale < 300) scale = Math.max(1, Math.floor(w / 300));
+    // how much of the sea you see depends only on the shape of the window, never on the pixel size
+    const base = Math.min(h / 290, w / 300); scale = Math.max(1, Math.round(base)) + low; api.fit = scale / base; pw = w / scale; ph = h / scale;
     W = Math.ceil(w / scale) + 2; H = Math.ceil(h / scale) + 2;
-    R.setPixelRatio(1); R.setSize(w, h, false); api.vw = w / scale; api.vh = h / scale;
+    R.setPixelRatio(1); R.setSize(w, h, false); api.vw = w / base; api.vh = h / base;
     for (const r of [bgRT, rt, b1, b2, finRT]) if (r) r.dispose();
     const o = { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false };
     bgRT = new THREE.WebGLRenderTarget(W, H, o); rt = new THREE.WebGLRenderTarget(W, H, { ...o, depthBuffer: true, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) });
@@ -171,7 +173,7 @@ const WORLD = (() => {
     fsScene = new THREE.Scene(); fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); fs = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyM); fs.frustumCulled = false; fsScene.add(fs);
     const sg = new THREE.PlaneGeometry(64, 11.5, 128, 14); sg.rotateX(-Math.PI / 2); sg.translate(0, 0, (BACK + FRONT) / 2); surf = new THREE.Mesh(sg, surfMat); surf.frustumCulled = false; scene.add(surf);
     const vg = new THREE.PlaneGeometry(64, 1, 128, 1); vg.translate(0, 0.5, 0); vol = new THREE.Mesh(vg, volMat); vol.frustumCulled = false; vol.renderOrder = 10; scene.add(vol);
-    buildIsland(); for (let c = -3; c < 27; c++) chunks.set(c, chunk(c)); wrecks(); weather(); fogBanks(); particles(); size(); addEventListener('resize', size);
+    buildIsland(); for (let c = -3; c < 27; c++) chunks.set(c, chunk(c)); wrecks(); volcanoes(); weather(); fogBanks(); particles(); size(); addEventListener('resize', size);
   }
   function blit(m, target) { fs.material = m; R.setRenderTarget(target); R.render(fsScene, fsCam); }
 
@@ -302,6 +304,9 @@ const WORLD = (() => {
   // one shipwreck rests in every sea from the Coral Gardens outward
   api.WRECKS = TW.BIOMES.map(b => b.x0 + (b.x1 - b.x0) * 0.56);
   function wrecks() { for (let b = 1; b < 5; b++) { const m = MODELS.wreck(b), x = api.WRECKS[b]; m.position.set(x, ground(x) - 0.15, -1.4); m.rotation.z = Math.atan2(ground(x + 3) - ground(x - 3), 6) + 0.05; scene.add(m); } }
+  // the Hollow Deep's volcanoes sleep until the Volcano event
+  api.VOLC = [[778, 0.8], [846, 1.25], [905, 0.75], [962, 1.1]]; const cones = [], LAV0 = C('#2e1714'), LAV1 = new THREE.Color(3.2, 0.75, 0.12);
+  function volcanoes() { for (const [x, s] of api.VOLC) { const m = MODELS.volcano(s); m.position.set(x, 0, -7.2); m.visible = false; scene.add(m); cones.push(m); } }
   let beam; const fogs = [];
   function fogBanks() { // drifting banks of fog at three depths, so near things stay clear
     [[-7, 0.75], [-2.6, 0.5], [1.2, 0.3]].forEach(([z, a], i) => { const g = new THREE.PlaneGeometry(80, 11); g.translate(0, 5.4, 0); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uT: U.uT, uFog: sky.uFog, uHor: sky.uHor, uNight: U.uNight, a: uf(a), s: uf(i * 13) }, transparent: true, depthWrite: false, vertexShader: 'varying vec3 w; void main(){ vec4 q = modelMatrix * vec4(position, 1.0); w = q.xyz; gl_Position = projectionMatrix * viewMatrix * q; }', fragmentShader: `varying vec3 w; uniform float uT, uFog, uNight, a, s; uniform vec3 uHor; ${NOISE} void main(){ float n = fbm(vec2(w.x * 0.11 + uT * 0.05 + s, w.y * 0.32 - uT * 0.02)); float k = smoothstep(0.22, 0.75, n + 0.28 - w.y * 0.06) * smoothstep(-0.1, 0.6, w.y); gl_FragColor = vec4(mix(uHor, vec3(0.88, 0.93, 0.96) * (1.0 - uNight * 0.75), 0.6), floor(k * 7.0 + 0.5) / 7.0 * a * uFog); }` })); m.position.z = z; m.frustumCulled = false; m.renderOrder = 8 + i * 2; m.visible = false; scene.add(m); fogs.push(m); });
@@ -330,7 +335,7 @@ const WORLD = (() => {
   // ---- time of day ---------------------------------------------------------
   // hour, sky top, middle, horizon, light colour, light strength, shade colour, shade strength, night
   const DAY = [[0, '#070b22', '#101f42', '#234063', '#86a6ee', 0.95, '#3a558f', 0.75, 1], [4.4, '#0a1030', '#1b2850', '#3c4f7a', '#86a6ee', 0.7, '#3f5890', 0.75, 1], [5.4, '#24305f', '#75577f', '#f09a7a', '#ffa070', 0.35, '#6a6a9a', 0.85, 0.7], [6.4, '#4573b0', '#f0a888', '#ffd592', '#ffb06a', 2.2, '#9a92b0', 1, 0.2], [8, '#3c90d2', '#86cbe8', '#dcf2ea', '#ffe7bd', 3.1, '#a9c4dc', 1.15, 0], [12, '#2b82d4', '#70bfec', '#cdeff2', '#fff5de', 3.5, '#b4d0e4', 1.25, 0], [16, '#3a86cc', '#8cc6e0', '#f4ebc9', '#ffe2ac', 3.1, '#b0c0d6', 1.15, 0], [17.8, '#4a64a4', '#f0987a', '#ffcf7c', '#ff9c52', 2.5, '#a08cae', 1, 0.15], [19, '#28305f', '#9a527c', '#f5806a', '#ff7a58', 0.9, '#75699c', 0.9, 0.6], [20, '#10183c', '#2e2f60', '#6a5480', '#86a6ee', 0.5, '#465a92', 0.78, 0.95], [21, '#070b22', '#101f42', '#234063', '#86a6ee', 0.95, '#3a558f', 0.75, 1], [24, '#070b22', '#101f42', '#234063', '#86a6ee', 0.95, '#3a558f', 0.75, 1]].map(r => r.map((v, i) => (typeof v === 'string' ? C(v) : v)));
-  const redT = C('#1c0610'), redM = C('#3d0d18'), redH = C('#8a2420'), redL = C('#ff6a52'), redA = C('#7a4058'), redS = C('#7a2a3c'), redD = C('#2a0c24');
+  const redT = C('#1c0610'), redM = C('#3d0d18'), redH = C('#8a2420'), redL = C('#ff6a52'), redA = C('#7a4058'), redS = C('#7a2a3c'), redD = C('#2a0c24'), heT = C('#2a1426'), heM = C('#6b2a2c'), heH = C('#ff8a3c'), heA = C('#b0706a'), heS = C('#a04a3c'), heD = C('#34122a'), blS = C('#7fe08a'), blD = C('#1c6a4a');
   const now = { top: C(0), mid: C(0), hor: C(0), li: C(0), lk: 1, am: C(0), ak: 1, night: 0 }, tc = C(0), grey = C('#39434f');
   // how far land looks in each biome: height, spikiness, sea floor line
   const PEAK = [[1, 0, 0, '#5f9a86'], [0.55, 0, -4, '#5fa58c'], [1.35, 0.35, -8, '#47675f'], [1.5, 0.8, -12, '#cfe6f2'], [0.9, 1, -20, '#3a3560']].map(p => [...p.slice(0, 3), C(p[3])]);
@@ -341,6 +346,7 @@ const WORLD = (() => {
     now.top.lerpColors(a[1], b[1], t); now.mid.lerpColors(a[2], b[2], t); now.hor.lerpColors(a[3], b[3], t); now.li.lerpColors(a[4], b[4], t); now.lk = lerp(a[5], b[5], t); now.am.lerpColors(a[6], b[6], t); now.ak = lerp(a[7], b[7], t); now.night = lerp(a[8], b[8], t);
     if (st > 0) { tc.copy(grey).multiplyScalar(1 - now.night * 0.72); now.top.lerp(tc, st * 0.85); now.mid.lerp(tc.multiplyScalar(1.25), st * 0.85); now.hor.lerp(tc.multiplyScalar(1.3), st * 0.8); now.lk *= 1 - st * 0.72; now.ak *= 1 - st * 0.2; now.night = Math.max(now.night, st * 0.62); }
     const rd = api.red * now.night; if (rd > 0.003) { now.top.lerp(redT, rd * 0.85); now.mid.lerp(redM, rd * 0.85); now.hor.lerp(redH, rd * 0.85); now.li.lerp(redL, rd * 0.85); now.am.lerp(redA, rd * 0.7); }
+    const ht = api.heat; if (ht > 0.003) { now.top.lerp(heT, ht * 0.75); now.mid.lerp(heM, ht * 0.75); now.hor.lerp(heH, ht * 0.75); now.li.lerp(heH, ht * 0.5); now.am.lerp(heA, ht * 0.5); now.lk *= 1 - ht * 0.3; now.night = Math.max(now.night, ht * 0.45); }
     if (api.fog > 0.003) { now.lk *= 1 - api.fog * 0.45; now.ak *= 1 + api.fog * 0.15; } sky.uRed.value = api.red; sky.uFog.value = api.fog;
     U.uNight.value = now.night; U.uStorm.value = st; const day = h > 5.2 && h < 19.4;
     // the sun crosses the view from the sea side to the hills
@@ -350,12 +356,12 @@ const WORLD = (() => {
     sun.target.position.set(cx, cy - 1, -3); sun.position.set(cx + sx * 1.5, cy - 1 + 12 + sy * 2.4, 17); sun.target.updateMatrixWorld();
     const tb = clamp(cx / 1000), bi = TW.biomeAt(Math.max(0, cx)), next = TW.BIOMES[bi + 1], k = next ? smooth(next.x0 - 26, next.x0 + 4, cx) : 0, q = bi + k; bio = q;
     const i0 = Math.floor(q), i1 = Math.min(4, i0 + 1), f = q - i0, A = PEAK[i0], Bp = PEAK[i1];
-    sky.uShal.value.lerpColors(shal[i0], shal[i1], f); sky.uDeep.value.lerpColors(deep[i0], deep[i1], f); if (rd > 0.003) { sky.uShal.value.lerp(redS, rd * 0.6); sky.uDeep.value.lerp(redD, rd * 0.6); } sky.uPeak.value.set(lerp(A[0], Bp[0], f), lerp(A[1], Bp[1], f), lerp(A[2], Bp[2], f)); sky.uFar.value.lerpColors(A[3], Bp[3], f);
+    sky.uShal.value.lerpColors(shal[i0], shal[i1], f); sky.uDeep.value.lerpColors(deep[i0], deep[i1], f); if (rd > 0.003) { sky.uShal.value.lerp(redS, rd * 0.6); sky.uDeep.value.lerp(redD, rd * 0.6); } if (ht > 0.003) { sky.uShal.value.lerp(heS, ht * 0.5); sky.uDeep.value.lerp(heD, ht * 0.5); } if (api.bloom > 0.003) { sky.uShal.value.lerp(blS, api.bloom * 0.5); sky.uDeep.value.lerp(blD, api.bloom * 0.5); } sky.uPeak.value.set(lerp(A[0], Bp[0], f), lerp(A[1], Bp[1], f), lerp(A[2], Bp[2], f)); sky.uFar.value.lerpColors(A[3], Bp[3], f);
     sky.uLit.value = lerp(1.0, 0.24, now.night) * (1 - st * 0.25) + api.flash * 0.5; sky.uTop.value.copy(now.top); sky.uMid.value.copy(now.mid); sky.uHor.value.copy(now.hor); sky.uFar.value.multiplyScalar(lerp(0.85, 0.16, now.night));
     sky.uSunC.value.copy(now.li).multiplyScalar(day ? Math.min(1, now.lk / 2.2) : 0.4); sky.uStars.value = api.stars; sky.uAur.value = Math.max(smooth(2.5, 3, q) * (1 - smooth(3.6, 4, q)) * 0.9, api.stars * 0.5); sky.uFlash.value = api.flash;
     surfU.uSunX.value = cx + (day ? sx : sx * 0.8); surfU.uGl.value = (day ? 1 - smooth(7.5, 10, h) * (1 - smooth(15, 17.5, h)) * 0.75 : 0.7) * (1 - st); U.uCaus.value = (1 - now.night * 0.9) * (1 - st * 0.8); volU.uRay.value = (1 - now.night * 0.72) * (1 - st * 0.85);
     finU.uWarm.value.set(lerp(1, 0.96, now.night), 1, lerp(1, 1.07, now.night)); finU.uVig.value = lerp(0.28, 0.6, now.night); api.night = now.night; api.lit = sky.uLit.value;
-    api.snow = smooth(2.6, 3, q) * (1 - smooth(3.6, 3.95, q));
+    api.snow = smooth(2.6, 3, q) * (1 - smooth(3.6, 3.95, q)) + api.white;
   }
 
   // extra lights: [x, y, z, colour, strength] given by the game (boat lamps, hook)
@@ -368,14 +374,14 @@ const WORLD = (() => {
   // ---- one frame. view: { x, y (look-at point), zoom } ---------------------
   function frame(dt, t, view, extra) {
     api.t = t; U.uT.value = t % 10000; U.uSw.value += dt * (1.5 + api.storm * 1.3); sky.uCl.value += dt * (0.008 + api.storm * 0.02);
-    for (const f of fogs) { f.visible = api.fog > 0.01; f.position.x = view.x; } const z = view.zoom || 1, px = z / PPU; const hw = W * px / 2, hh = H * px / 2;
+    for (const f of fogs) { f.visible = api.fog > 0.01; f.position.x = view.x; } const z = view.zoom || 1, px = z / PPU * api.fit; const hw = W * px / 2, hh = H * px / 2;
     // the camera moves in whole pixels; what is left over shifts the finished picture
     const sx = Math.round(view.x / px) * px, sc = view.y * CT, ss = Math.round(sc / px) * px, rx = (view.x - sx) / px, ry = (sc - ss) / px, yy = ss / CT; api.view = { x: view.x, s: sc, px };
     cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix(); cam.position.set(sx, yy + ST * 60, CT * 60); cam.lookAt(sx, yy, 0); cam.updateMatrixWorld();
     light(sx, Math.max(yy, -20)); lamps(sx, yy, extra || []);
     const snap = 0.5; surf.position.x = Math.round(sx / snap) * snap; vol.position.x = surf.position.x; const wide = Math.max(1, hw / 30); surf.scale.x = vol.scale.x = wide;
-    surf.visible = vol.visible = sx + hw > 3; sky.uCam.value.set(sx, ss); sky.uHalf.value.set(hw, hh); sky.uPx.value = px; surfU.uHzUv.value = (sky.uHz.value - ss + hh) / (2 * hh);
-    rain.material.uniforms.uA.value = api.storm; rain.visible = api.storm > 0.02; rain.material.uniforms.uC.value.x = sx; snow.material.uniforms.uA.value = api.snow * 0.9; snow.visible = api.snow > 0.02; snow.material.uniforms.uC.value.x = sx;
+    volU.uMurk.value = api.murk; finU.uHide.value = Math.min(1, api.murk * 1.2); finU.uTopV.value = (-1.46 * ST - 0.35 - ss + hh) / (2 * hh); finU.uSoft.value = 0.6 / (2 * hh); surf.visible = vol.visible = sx + hw > 3; sky.uCam.value.set(sx, ss); sky.uHalf.value.set(hw, hh); sky.uPx.value = px; surfU.uHzUv.value = (sky.uHz.value - ss + hh) / (2 * hh);
+    rain.material.uniforms.uA.value = api.storm; rain.visible = api.storm > 0.02; rain.material.uniforms.uC.value.x = sx; snow.material.uniforms.uA.value = Math.min(1.6, api.snow * 0.9); for (const m of cones) { m.visible = Math.abs(m.position.x - sx) < hw + 9; if (m.visible) m.lava.material.color.lerpColors(LAV0, LAV1, api.heat * (0.8 + 0.2 * Math.sin(t * 2.1 + m.position.x))); } snow.visible = api.snow > 0.02; snow.material.uniforms.uC.value.x = sx;
     const ba = t * 0.5, bc = Math.cos(ba); beam.rotation.y = bc >= 0 ? 0 : Math.PI; beam.scale.x = Math.max(0.02, Math.abs(bc)); beam.material.uniforms.a.value = now.night * 0.36 * smooth(0, 0.35, Math.abs(bc)); beam.visible = now.night > 0.05 && sx < 30;
     // ground strips
     const c0 = Math.floor((sx - hw - 2) / CH), c1 = Math.floor((sx + hw + 2) / CH); for (let c = c0; c <= c1; c++) if (!chunks.has(c) && c >= -3 && c < 27) chunks.set(c, chunk(c)); for (const [c, m] of chunks) m.visible = c >= c0 && c <= c1;
@@ -386,8 +392,8 @@ const WORLD = (() => {
     upM.uniforms.t.value = finRT.texture; upM.uniforms.off.value.set((1 + rx) / W, (1 + ry) / H); blit(upM, null);
   }
   // world point to CSS pixels
-  api.toScreen = (x, y, z = 0) => { const v = api.view, s = y * CT - z * ST, k = scale / Math.min(window.devicePixelRatio || 1, 2); return [((x - v.x) / v.px + api.vw / 2) * k, (api.vh / 2 - (s - v.s) / v.px) * k]; };
-  api.toWorld = (mx, my) => { const v = api.view, k = scale / Math.min(window.devicePixelRatio || 1, 2); return [(mx / k - api.vw / 2) * v.px + v.x, ((api.vh / 2 - my / k) * v.px + v.s) / CT]; };
+  api.toScreen = (x, y, z = 0) => { const v = api.view, s = y * CT - z * ST, k = scale / Math.min(window.devicePixelRatio || 1, 2); return [((x - v.x) / v.px + pw / 2) * k, (ph / 2 - (s - v.s) / v.px) * k]; };
+  api.toWorld = (mx, my) => { const v = api.view, k = scale / Math.min(window.devicePixelRatio || 1, 2); return [(mx / k - pw / 2) * v.px + v.x, ((ph / 2 - my / k) * v.px + v.s) / CT]; };
   api.halfW = () => api.vw / PPU / 2;
 
   // ---- small pictures of models for menus ----------------------------------

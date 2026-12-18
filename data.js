@@ -7,6 +7,7 @@ const TW = (() => {
     { name: 'Epic', col: '#d58bff', w: 3.2, speed: 0.76, tough: 1.5 },
     { name: 'Legendary', col: '#ffb13d', w: 0.8, speed: 0.92, tough: 1.8 },
     { name: 'Mythic', col: '#7dffe6', w: 0.06, speed: 0.66, tough: 1.55 }, // about 1 catch in 1,100
+    { name: 'Beast', col: '#ff5a5a', w: 0, speed: 0.84, tough: 1.35 }, // never bites: spotted by swimming, then hunted with the Beast Hunter
   ];
 
   // x0..x1 is where a biome lies on the sea. New islands can be added later as new entries.
@@ -96,6 +97,18 @@ const TW = (() => {
   F('starkoi', 'Starfall Koi', -2, 3, 120, 5, 'a', 0, 1, 'koi', ['#f7f3ff', '#ffffff', '#ff8ac6', '#8a6cff'], 'glow');
   F('mistray', 'Mist Ray', -3, 3, 115, 12, 'a', 0, 1, 'ray', ['#dfe9ee', '#ffffff', '#b8ccd8', '#8fb6ff'], 'glow');
   F('crimson', 'Crimson Fang', -4, 3, 125, 14, 'a', 0, 1, 'fang', ['#8f1f2c', '#ff9a7a', '#5c1220', '#ffe0c0'], 'glowline');
+  // Beasts roam one sea each. run is how fast they bolt, size is their length in metres.
+  const BEAST = (run, size, ...a) => { F(...a); Object.assign(FISH[FISH.length - 1], { beast: true, run, size }); };
+  BEAST(9, 5, 'tiger', 'Tiger Shark', 1, 6, 420, 420, 'a', 0.35, 0.8, 'shark', ['#6f8a86', '#eef2e2', '#566f6c', '#33463f'], 'stripes');
+  BEAST(10, 5.8, 'ghammer', 'Great Hammerhead', 1, 6, 560, 450, 'a', 0.3, 0.75, 'hammer', ['#8a8f78', '#f2efdc', '#6d7260', '#3c4034'], 'plain');
+  BEAST(12, 6.4, 'white', 'Great White Shark', 2, 6, 1500, 1100, 'a', 0.25, 0.75, 'shark', ['#5d6f80', '#ffffff', '#4a5a6a', '#26313c'], 'plain');
+  BEAST(13, 6, 'goblin', 'Goblin Shark', 3, 6, 3800, 210, 'a', 0.45, 0.85, 'goblin', ['#e0a2a6', '#f9dcd6', '#c97f8c', '#8f4656'], 'plain');
+  BEAST(15, 9, 'kraken', 'Colossal Squid', 4, 6, 9500, 495, 'a', 0.4, 0.85, 'kraken', ['#b8352f', '#f08a6c', '#8c2230', '#ffd98a'], 'spots');
+  // these three only show up while their own sea has its event
+  const SEA = (ev, pull, ...a) => { F(...a); Object.assign(FISH[FISH.length - 1], { ev, pull }); };
+  SEA('bloom', 1.3, 'bloomfin', 'Bloomfin', 2, 3, 760, 8, 'a', 0, 1, 'angel', ['#4fd07a', '#eaffc2', '#b6f25a', '#fff27a'], 'glowline');
+  SEA('whiteout', 1.3, 'lancer', 'Whiteout Lancer', 3, 3, 1700, 75, 'a', 0, 1, 'bill', ['#dff2ff', '#ffffff', '#8cc8f5', '#5aa0ff'], 'glowline');
+  SEA('volcano', 60, 'blazing', 'Blazing Fish', 4, 5, 9000, 38, 'a', 0, 1, 'lion', ['#ff5a1c', '#ffd24f', '#ff2f1c', '#ffe95c'], 'glow');
   const EVENT_FISH = { '-1': 'storm', '-2': 'stars', '-3': 'fog', '-4': 'red' };
   const fish = Object.fromEntries(FISH.map(f => [f.id, f]));
 
@@ -109,29 +122,33 @@ const TW = (() => {
   const isGolden = h => (h >= 5.2 && h < 7.4) || (h >= 17 && h < 19.5);
 
   function mutChance(id, env, r) {
-    const m = MUTS[id]; let p = m.p * [1, 0.95, 0.85, 0.7, 0.55, 0.4][r]; // valuable fish mutate a little less
+    const m = MUTS[id]; let p = m.p * [1, 0.95, 0.85, 0.7, 0.55, 0.4, 0.5][r]; // valuable fish mutate a little less
     if (id === 'albino' && isNight(env.hour)) p *= 2;
     if (id === 'albino' && env.event === 'fog') p *= 4;
     if (id === 'silver' && env.event === 'storm') p *= 2.5;
     if (id === 'gold' && isGolden(env.hour)) p *= 3;
-    if (id === 'gold' && env.event === 'stars') p *= 2;
+    if (id === 'gold' && env.event === 'stars') p *= 2; if (id === 'gold' && env.sea === 'volcano') p *= 2.5; if (id === 'silver' && env.sea === 'whiteout') p *= 2;
     return Math.min(0.5, p * (env.mutBoost || 1));
   }
 
   const RODS = [
-    { id: 0, name: 'Driftwood Rod', cost: 0, lure: 1, luck: 1, control: 0.23, power: 1, line: 8, top: 3, col: ['#8a6238', '#b88a52'], tip: 'Found on the beach. It works, mostly.' },
-    { id: 1, name: 'Bamboo Rod', cost: 110, lure: 1.2, luck: 1.1, control: 0.26, power: 1.08, line: 12, top: 4, col: ['#b7b04a', '#7d8a2c'], tip: 'Light and bendy. Reaches the coral floor.' },
-    { id: 2, name: 'Reefline Rod', cost: 620, lure: 1.35, luck: 1.25, control: 0.285, power: 1.18, line: 17, top: 4, col: ['#ff6f6f', '#ffd6c2'], tip: 'Enough line for the kelp forest floor.' },
+    { id: 0, name: 'Driftwood Rod', cost: 0, lure: 1, luck: 1, control: 0.23, power: 1, line: 8, top: 2, col: ['#8a6238', '#b88a52'], tip: 'Found on the beach. It works, mostly.' },
+    { id: 1, name: 'Bamboo Rod', cost: 140, lure: 1.2, luck: 1.1, control: 0.26, power: 1.08, line: 12, top: 5, col: ['#b7b04a', '#7d8a2c'], tip: 'Light and bendy. Reaches the coral floor.' },
+    { id: 2, name: 'Reefline Rod', cost: 780, lure: 1.35, luck: 1.25, control: 0.285, power: 1.18, line: 17, top: 5, col: ['#ff6f6f', '#ffd6c2'], tip: 'Enough line for the kelp forest floor.' },
     { id: 3, name: 'Kelpwood Rod', cost: 2400, lure: 1.5, luck: 1.45, control: 0.31, power: 1.3, line: 22, top: 5, col: ['#2f7d4f', '#a7d95c'], tip: 'Grown, not built. Rare fish like the smell.' },
     { id: 4, name: 'Glacier Rod', cost: 10500, lure: 1.7, luck: 1.7, control: 0.335, power: 1.45, line: 27, top: 5, col: ['#9fdcf5', '#ffffff'], tip: 'Never freezes. Holds steady on heavy fish.' },
     { id: 5, name: 'Starfall Rod', cost: 42000, lure: 2, luck: 2.1, control: 0.37, power: 1.65, line: 40, top: 5, col: ['#6a4be0', '#48f0d8'], tip: 'Its tip glows. It reaches any floor in the sea.' },
+    { id: 6, beast: true, name: 'Beast Hunter', cost: 2600, lure: 1, luck: 1, control: 0.25, power: 2, line: 60, top: 0, col: ['#4a4f5c', '#b8352f'], tip: 'A heavy grapple on a steel line. For beasts only, and only from a boat.' },
+    { id: 7, need: 'blazing', name: 'Hellfire Rod', cost: 65000, lure: 2.3, luck: 2.5, control: 0.395, power: 1.9, line: 45, top: 5, mut: 1.5, col: ['#2a1a1e', '#ff5a1c'], tip: 'Forged around a Blazing Fish scale. Fish it lands mutate 1.5× as often.' },
   ];
   const BOATS = [
     { id: 0, name: 'Pebble Rowboat', cost: 220, speed: 8.5, biome: 1, tip: 'Two oars and good intentions. Reaches the Coral Gardens.' },
     { id: 1, name: 'Puffin Skiff', cost: 1300, speed: 13, biome: 2, tip: 'A little motor. Reaches the Kelp Forest.' },
     { id: 2, name: 'Marlowe Trawler', cost: 5600, speed: 18, biome: 3, tip: 'A warm cabin and a thick hull. Reaches Frostdrift.' },
     { id: 3, name: 'Nightjar Cutter', cost: 23000, speed: 25, biome: 4, tip: 'Big lamps and deep nerve. Reaches the Hollow Deep.' },
+    { id: 4, jet: true, name: 'Comet Jetski', cost: 4200, speed: 42, biome: 1, tip: 'Super fast. Goes as far out as your best boat can.' },
   ];
+  const reachOf = (i, owned) => (BOATS[i].jet ? Math.max(1, ...owned.map(o => BOATS[o].biome)) : BOATS[i].biome);
   const STORAGE = [{ n: 8, cost: 0, name: 'Tin bucket' }, { n: 12, cost: 90, name: 'Wicker creel' }, { n: 18, cost: 420, name: 'Ice box' }, { n: 26, cost: 1600, name: 'Cooler chest' }, { n: 36, cost: 5400, name: 'Chilled crate' }, { n: 50, cost: 21000, name: 'Walk-in hold' }];
 
   const EVENTS = {
@@ -139,6 +156,13 @@ const TW = (() => {
     stars: { name: 'Starfall Night', text: 'Luck is up 50%, Gold is twice as likely and Starfall Koi are out.', hours: 6 },
     fog: { name: 'Ghost Fog', text: 'Albino is 4× likelier, luck is up 25% and Mist Rays drift through every sea.', hours: 4 },
     red: { name: 'Red Moon', text: 'Fish are about a third heavier, luck is up 35% and Crimson Fangs are hunting.', hours: 6 },
+  };
+
+  // Events that belong to one sea. They only happen past the Coral Gardens.
+  const SEA_EVENTS = {
+    bloom: { b: 2, name: 'Spore Bloom', text: 'Bites come 35% faster, luck is up 20% and Bloomfins are out.', hours: 7 },
+    whiteout: { b: 3, name: 'Whiteout', text: 'Fish are heavier, Silver is twice as likely and Whiteout Lancers are out.', hours: 7 },
+    volcano: { b: 4, name: 'Volcano', text: 'Luck is up 30%, Gold is 2.5× likelier and the Blazing Fish rises.', hours: 8 },
   };
 
   // ---- rolls ---------------------------------------------------------------
@@ -153,8 +177,8 @@ const TW = (() => {
     if (luck > 2) luck = 2 + 0.8 * (1 - Math.exp(-(luck - 2) * 0.4)); // stacked luck fades out, so nothing becomes a sure thing
     const night = isNight(env.hour), out = [];
     for (const f of FISH) {
-      let w = 0;
-      if (f.b === biome) w = 1; else if (f.b < 0 && EVENT_FISH[f.b] === env.event) w = 1.8;
+      if (f.beast || (f.ev && f.ev !== env.sea)) continue; let w = 0;
+      if (f.b === biome) w = f.pull || 1; else if (f.b < 0 && EVENT_FISH[f.b] === env.event) w = 1.8;
       if (!w) continue;
       if ((f.time === 'n' && !night) || (f.time === 'd' && night)) continue;
       const off = Math.max(0, f.lo - frac, frac - f.hi);
@@ -162,8 +186,8 @@ const TW = (() => {
       if (w > 0) out.push({ f, w: w * RARITY[f.r].w * Math.pow(luck, f.r === 5 ? 1.6 : f.r) });
     }
     // several fish of one rarity share that rarity's chance
-    const n = {}; for (const o of out) n[o.f.r] = (n[o.f.r] || 0) + 1;
-    for (const o of out) o.w /= n[o.f.r];
+    const n = {}; for (const o of out) if (!o.f.ev) n[o.f.r] = (n[o.f.r] || 0) + 1;
+    for (const o of out) if (!o.f.ev) o.w /= n[o.f.r];
     return out;
   }
   function makeFish(f, biome, env, sizeUp = 0) {
@@ -171,47 +195,57 @@ const TW = (() => {
     let mut = ''; for (const id of ['gold', 'silver', 'albino']) if (rnd() < mutChance(id, env, f.r)) { mut = id; break; }
     return { id: f.id, kg: +(f.kg * ratio).toFixed(2), ratio: +ratio.toFixed(3), mut, b: biome };
   }
-  // Every rod has a best rarity it can land. It drops one step for each sea past the rod's own.
-  const topFor = (rod, b) => Math.max(0, RODS[rod].top - Math.max(0, b - rod));
-  const rodFor = (r, b) => RODS.find(d => topFor(d.id, b) >= r);
+  // Every rod has a best rarity it can land in its own sea. Past that sea it lands far less.
+  const topFor = (rod, b) => { const far = Math.max(0, b - rod); return Math.max(0, RODS[rod].top - (far ? far + (rod ? 1 : 0) : 0)); };
+  const rodFor = (r, b) => RODS.find(d => !d.beast && topFor(d.id, b) >= r);
   function rollFish(biome, env, frac, luck, top = 5) {
-    luck *= { stars: 1.5, fog: 1.25, red: 1.35 }[env.event] || 1;
+    luck *= { stars: 1.5, fog: 1.25, red: 1.35 }[env.event] || 1; luck *= { bloom: 1.2, volcano: 1.3 }[env.sea] || 1;
     const all = poolFor(biome, env, frac, luck); let p = all.filter(o => o.f.r <= top);
     if (!all.length) return null; if (!p.length) { const r = Math.min(...all.map(o => o.f.r)); p = all.filter(o => o.f.r === r); }
-    return makeFish(pick(p, o => o.w).f, biome, env, (env.event === 'red' ? 0.28 : 0) + (env.size || 0));
+    return makeFish(pick(p, o => o.w).f, biome, env, (env.event === 'red' ? 0.28 : 0) + (env.sea === 'whiteout' ? 0.2 : 0) + (env.size || 0));
   }
   function hatch(biome, env) { // eggs give uncommon or better, with far better mutation odds
-    const p = FISH.filter(f => f.b === biome && f.r > 0);
+    const p = FISH.filter(f => f.b === biome && f.r > 0 && !f.beast && !f.ev);
     return makeFish(pick(p, f => [0, 60, 30, 9, 2, 0][f.r]), biome, { ...env, mutBoost: 7 }, 0.1);
   }
   const valueOf = c => {
     const f = fish[c.id], base = f.b < 0 ? f.price * BIOMES[c.b].mult : f.price;
     return Math.max(1, Math.round(base * Math.pow(c.ratio, 0.9) * (c.mut ? MUTS[c.mut].mult : 1) * (c.perfect ? 1.1 : 1)));
   };
-  const biteTime = (rod, env, perfectCast) => (4 + rnd() * 5) / rod.lure * (env.event === 'storm' ? 0.6 : 1) * (perfectCast ? 0.7 : 1);
+  const biteTime = (rod, env, perfectCast) => (4 + rnd() * 5) / rod.lure * (env.event === 'storm' ? 0.6 : 1) * (env.sea === 'bloom' ? 0.65 : 1) * (perfectCast ? 0.7 : 1);
 
   // ---- the reeling bar. pos and fish go from 0 to 1 ------------------------
+  // Every kind of fish fights in its own way: how far it goes, how soon, how fast.
+  const FIGHT = { glide: [1.05, 1.15, 0.95], dart: [0.9, 0.8, 1.25], heavy: [1.25, 1.3, 0.85], wild: [1.1, 0.85, 1.1] };
+  const fightOf = f => (f.beast || f.r === 5 ? 'wild' : ['slim', 'std', 'tall', 'angel', 'bill', 'squid', 'koi', 'leaf'].includes(f.look) ? 'dart' : ['cat', 'crown', 'shark', 'hammer', 'round', 'puff', 'moon', 'mola', 'angler'].includes(f.look) ? 'heavy' : 'glide');
   function newReel(c, rod) {
     const f = fish[c.id], R = RARITY[f.r];
-    return { w: rod.control, pos: 0.5, v: 0, fish: 0.5, aim: 0.5, next: 0.9, prog: 0.3, t: 0, speed: Math.min(1.15, (R.speed + c.b * 0.045) * (1 + (c.ratio - 1) * 0.12)), gain: 0.155 * rod.power / R.tough / (1 + c.b * 0.11), loss: 0.085 + f.r * 0.012, inside: true, perfect: true, done: 0 };
+    return { w: rod.control, pos: 0.5, v: 0, fish: 0.5, fv: 0, aim: 0.5, next: 0.9, prog: 0.3, t: 0, speed: Math.min(1.15, (R.speed + c.b * 0.045) * (1 + (c.ratio - 1) * 0.12)), gain: (f.beast ? 0.13 : 0.15) * rod.power / R.tough / (1 + c.b * 0.11), loss: f.beast ? 0.13 : 0.085 + f.r * 0.012, inside: true, perfect: true, done: 0,
+      r: f.r, style: FIGHT[fightOf(f)], combo: 0, best: 0, centred: false, warn: 0, dash: 0, dashIn: 3 + rnd() * 3, pearl: null, pearlIn: 2 + rnd() * 2, got: 0, round: 1, rounds: f.beast ? 3 : 1, ev: '' };
   }
   function stepReel(q, hold, dt) {
-    q.t += dt;
-    q.v += (hold ? 2.5 : -2.5) * dt; q.v *= Math.exp(-dt * 1.3);
+    q.t += dt; q.ev = '';
+    q.v += (hold ? 3.3 : -3.3) * dt; q.v *= Math.exp(-dt * 2.1); // quick to answer, quick to settle
     q.pos += q.v * dt;
-    const h = q.w / 2;
-    if (q.pos < h) { q.pos = h; q.v = q.v < -0.25 ? -q.v * 0.35 : 0; }
-    if (q.pos > 1 - h) { q.pos = 1 - h; q.v = q.v > 0.25 ? -q.v * 0.35 : 0; }
-    q.next -= dt;
-    if (q.next <= 0) { // the fish picks a new spot: wilder fish go further and sooner
-      const reach = 0.18 + q.speed * 0.55; q.aim = Math.min(0.94, Math.max(0.06, q.fish + (rnd() * 2 - 1) * reach));
-      q.next = 0.5 + rnd() * (1.5 - q.speed * 0.8);
+    const h = q.w / 2, rage = 1 + (q.round - 1) * 0.12;
+    if (q.pos < h) { q.pos = h; q.v = q.v < -0.25 ? -q.v * 0.3 : 0; }
+    if (q.pos > 1 - h) { q.pos = 1 - h; q.v = q.v > 0.25 ? -q.v * 0.3 : 0; }
+    // a dash is always announced first: the arrow shows which way it will go
+    if (q.r >= 1 && q.warn <= 0 && q.dash <= 0 && (q.dashIn -= dt) <= 0) { q.warn = 0.7; q.dir = q.fish > 0.62 ? -1 : q.fish < 0.38 ? 1 : rnd() > 0.5 ? 1 : -1; q.ev = 'warn'; }
+    if (q.warn > 0) { if ((q.warn -= dt) <= 0) { q.dash = 0.55; q.aim = Math.min(0.93, Math.max(0.07, q.fish + q.dir * (0.28 + q.speed * 0.2))); q.next = 0.75; q.dashIn = 3.6 + rnd() * 3.4 - q.r * 0.2; q.ev = 'dash'; } } else if (q.dash > 0) q.dash -= dt;
+    else if ((q.next -= dt) <= 0) { // the fish picks a new spot: wilder fish go further and sooner
+      const reach = (0.18 + q.speed * 0.5) * q.style[0]; q.aim = Math.min(0.94, Math.max(0.06, q.fish + (rnd() * 2 - 1) * reach)); q.next = (0.5 + rnd() * (1.5 - q.speed * 0.8)) * q.style[1];
     }
-    const d = q.aim - q.fish, step = (0.18 + q.speed * 0.5) * dt;
-    q.fish += Math.max(-step, Math.min(step, d * dt * 4));
-    q.inside = Math.abs(q.fish - q.pos) < h + 0.012;
-    if (q.inside) q.prog += q.gain * dt; else if (q.t > 1.2) { q.prog -= q.loss * dt; q.perfect = false; }
-    if (q.prog >= 1) q.done = 1; else if (q.prog <= 0) q.done = -1;
+    const top = (0.18 + q.speed * 0.5) * q.style[2] * rage * (q.dash > 0 ? 1.55 : q.warn > 0 ? 0.35 : 1), want = Math.max(-top, Math.min(top, (q.aim - q.fish) * 4.5));
+    q.fv += (want - q.fv) * (1 - Math.exp(-dt * 11)); q.fish += q.fv * dt;
+    const off = Math.abs(q.fish - q.pos); q.inside = off < h + 0.012; q.centred = off < h * 0.42;
+    // staying close to the middle builds a streak that reels faster
+    q.combo = Math.max(0, Math.min(1, q.combo + dt * (q.centred ? 0.42 : q.inside ? -0.06 : -1.4))); q.best = Math.max(q.best, q.combo);
+    if (q.inside) q.prog += q.gain * (1 + q.combo * 0.6) * dt; else if (q.t > 1.2) { q.prog -= q.loss * dt; q.perfect = false; }
+    // pearls drift up now and then, close enough to reach without losing the fish
+    if (q.pearl) { q.pearl.t -= dt; if (Math.abs(q.pearl.x - q.pos) < h) { q.prog += 0.07; q.got++; q.pearl = null; q.ev = 'pearl'; } else if (q.pearl.t <= 0) q.pearl = null; }
+    else if ((q.pearlIn -= dt) <= 0) { q.pearlIn = 3.2 + rnd() * 2.6; const s = q.pos > 0.5 ? -1 : 1; q.pearl = { x: Math.min(0.95, Math.max(0.05, q.pos + s * (h + 0.04 + rnd() * 0.07))), t: 2.6 }; }
+    if (q.prog >= 1) { if (q.round < q.rounds) { q.round++; q.prog = 0.4; q.dashIn = Math.min(q.dashIn, 0.8); q.ev = 'round'; } else q.done = 1; } else if (q.prog <= 0) q.done = -1;
     return q;
   }
 
@@ -268,7 +302,7 @@ const TW = (() => {
   function carryXp(xp) { // saves from before levels got harder keep their level and their progress in it
     const old = l => Math.round(40 + l * 22 + l * l * 2); let l = 1, out = 0; while (l < MAXLV && xp >= old(l)) { xp -= old(l); out += need(l++); } return Math.round(out + Math.min(1, xp / old(l)) * need(l)) - (l < MAXLV && xp / old(l) >= 1 ? 1 : 0);
   }
-  const xpFor = (c, isNew) => Math.round(([8, 14, 28, 60, 140, 800][fish[c.id].r] * (1 + c.b * 0.25) + (isNew ? 20 * (1 + c.b * 0.5) : 0)) * (c.mut ? 2 : 1) * (c.perfect ? 1.15 : 1));
+  const xpFor = (c, isNew) => Math.round(([8, 14, 28, 60, 140, 800, 230][fish[c.id].r] * (1 + c.b * 0.25) + (isNew ? 20 * (1 + c.b * 0.5) : 0)) * (c.mut ? 2 : 1) * (c.perfect ? 1.15 : 1));
   const SKMAX = 8;
   const SKILLS = {
     hands: { name: 'Steady hands', each: 'a wider reel bar', show: n => '+' + (n * 0.6).toFixed(1) + '% bar width' },
@@ -297,19 +331,21 @@ const TW = (() => {
     tea: { kind: 'use', name: 'Steady Tea', text: '+6% reel bar width for 4 minutes', secs: 240, cost: 240, b: 0 },
     luck: { kind: 'use', name: 'Luck Totem', text: '+60% luck for 4 minutes', secs: 240, b: 1 },
     gild: { kind: 'use', name: 'Gilded Totem', text: 'Mutations are 3× likelier for 4 minutes', secs: 240, b: 1 },
-    sky: { kind: 'use', name: 'Sky Totem', text: 'Calls an event right now', b: 1 },
-    a1: { kind: 'art', name: 'Reef Doubloon', pay: 160, b: 1 }, a2: { kind: 'art', name: 'Coral Goblet', pay: 240, b: 1 }, a3: { kind: 'art', name: 'Sun Mask', pay: 340, b: 1 },
+    sky: { kind: 'use', name: 'Sky Totem', text: 'Calls an event right now. Past the Coral Gardens it wakes the event of the sea you are in', b: 1 },
+    a1: { kind: 'art', name: 'Reef Doubloon', pay: 160, b: 1, from: 2 }, a2: { kind: 'art', name: 'Coral Goblet', pay: 240, b: 1, from: 2 }, a3: { kind: 'art', name: 'Sun Mask', pay: 340, b: 1, from: 2 },
     a4: { kind: 'art', name: 'Ship Bell', pay: 480, b: 2 }, a5: { kind: 'art', name: 'Jade Turtle', pay: 650, b: 2 }, a6: { kind: 'art', name: 'Rusted Cutlass', pay: 850, b: 2 },
     a7: { kind: 'art', name: 'Diving Helmet', pay: 1400, b: 3 }, a8: { kind: 'art', name: 'Frozen Horn', pay: 1800, b: 3 }, a9: { kind: 'art', name: 'Leviathan Tooth', pay: 2400, b: 3 },
     a10: { kind: 'art', name: 'Star Orb', pay: 3800, b: 4 }, a11: { kind: 'art', name: 'Drowned Crown', pay: 5200, b: 4 }, a12: { kind: 'art', name: 'Deep Tablet', pay: 6800, b: 4 },
   };
   const SETLUCK = 0.1; // all three artifacts of a sea: +10% luck there, for good
   const ids = f => Object.keys(ITEMS).filter(i => f(ITEMS[i]));
-  function lootFor(b, owned, big) { // what one chest holds. Wreck chests (big) hold two finds
+  // the first two seas only have plain crates: a few coins and now and then bait or tea
+  const crateFor = b => { const out = [{ coins: Math.round([16, 42][b] * (0.7 + rnd() * 0.6)) }]; if (rnd() < 0.35) out.push({ id: rnd() < 0.5 ? 'chum' : 'tea' }); return out; };
+  function lootFor(b, owned, big) { if (b < 2) return crateFor(b); // what one chest holds. Wreck chests (big) hold two finds
     const out = [{ coins: Math.round([0, 70, 190, 560, 1400][b] * (0.7 + rnd() * 0.6) * (big ? 1.6 : 1)) }], seen = [...owned];
     for (let i = 0; i < (big ? 2 : 1); i++) {
       const gear = ids(t => t.kind === 'gear' && t.b <= b && !t.cost).filter(g => !seen.includes(g)), r = rnd();
-      if (r < 0.2 && gear.length) { const g = pick(gear, () => 1); seen.push(g); out.push({ id: g }); } else if (r < 0.58) out.push({ id: pick(['luck', 'gild', 'sky', 'chum', 'tea'], t => ({ luck: 4, gild: 2.5, sky: 2, chum: 2, tea: 2 }[t])) }); else out.push({ id: pick(ids(t => t.kind === 'art' && t.b === b), t => 1 / ITEMS[t].pay) });
+      if (r < 0.2 && gear.length) { const g = pick(gear, () => 1); seen.push(g); out.push({ id: g }); } else if (r < 0.58) out.push({ id: pick(['luck', 'gild', 'sky', 'chum', 'tea'], t => ({ luck: 4, gild: 2.5, sky: 2, chum: 2, tea: 2 }[t])) }); else out.push({ id: pick(ids(t => t.kind === 'art' && (t.from || t.b) === b), t => 1 / ITEMS[t].pay) });
     }
     return out;
   }
@@ -333,6 +369,6 @@ const TW = (() => {
   };
   const LOOK0 = { outfit: 'jacket', top: '#2f7fd6', legs: '#27375c', boots: '#f2f0e8', hat: 'bucket', hatCol: '#2f7fd6', style: 'short', hair: '#5a3524', skin: '#f0bd92', extra: 'none' };
 
-  return { carryXp, topFor, rodFor, ITEMS, SETLUCK, lootFor, stockFor, MAXLV, SKMAX, levelOf, reward, xpFor, SKILLS, WARD, LOOK0, EVENT_FISH, RARITY, BIOMES, biomeAt, FISH, fish, MUTS, mutChance, isNight, isGolden, RODS, BOATS, STORAGE, EVENTS, SIZES, sizeOf, rollFish, poolFor, makeFish, hatch, valueOf, biteTime, newReel, stepReel, NPCS, matches, boardFor };
+  return { SEA_EVENTS, reachOf, carryXp, topFor, rodFor, ITEMS, SETLUCK, lootFor, stockFor, MAXLV, SKMAX, levelOf, reward, xpFor, SKILLS, WARD, LOOK0, EVENT_FISH, RARITY, BIOMES, biomeAt, FISH, fish, MUTS, mutChance, isNight, isGolden, RODS, BOATS, STORAGE, EVENTS, SIZES, sizeOf, rollFish, poolFor, makeFish, hatch, valueOf, biteTime, newReel, stepReel, NPCS, matches, boardFor };
 })();
 if (typeof module !== 'undefined') module.exports = TW;

@@ -100,11 +100,11 @@ const NET = (() => {
   const r2 = v => Math.round(v * 100) / 100;
   function pack() {
     const G = GAME, S = G.S, p = G.p, F = G.F, B = G.B, f = ST.indexOf(F.st);
-    return { v: 1, n: N.name, l: G.level().l, k: S.look, o: p.on[0], x: r2(p.x), y: r2(p.y), d: p.dir, vx: r2(p.vx), vy: r2(p.vy), a: p.ground ? 0 : 1, u: p.under ? 1 : 0, r: S.rod, b: B && p.on === 'boat' ? [S.boat, r2(B.x), r2(B.v), B.dir] : 0, f, h: f > 1 && f < 6 ? [r2(F.bx || p.x), r2(F.hx || p.x), r2(F.hy || 0)] : 0, c: f === 6 && F.c ? [F.c.id, F.c.mut || '', r2(F.c.ratio)] : 0, s: [sayI, sayN], w: began };
+    return { v: 1, n: N.name, l: G.level().l, k: S.look, o: p.on[0], x: r2(p.x), y: r2(p.y), d: p.dir, vx: r2(p.vx), vy: r2(p.vy), a: p.ground ? 0 : 1, u: p.under ? 1 : 0, r: GAME.rodI(), b: B && p.on === 'boat' ? [S.boat, r2(B.x), r2(B.v), B.dir] : 0, f, h: f > 1 && f < 6 ? [r2(F.bx || p.x), r2(F.hx || p.x), r2(F.hy || 0)] : 0, c: f === 6 && F.c ? [F.c.id, F.c.mut || '', r2(F.c.ratio)] : 0, s: [sayI, sayN], w: began };
   }
   function push() {
     if (!link || GAME.mode !== 'play') return; const g = pack(), key = JSON.stringify(g), now = performance.now(); if (key === sent && now - sentAt < 2000) return; sent = key; sentAt = now;
-    const e = GAME.evt; g.t = r2(GAME.S.hour); g.e = e ? [e.id, r2(e.left)] : 0; link.send(g);
+    const e = GAME.evt; g.t = r2(GAME.S.hour); g.e = e ? [e.id, r2(e.left)] : 0; const z = GAME.sea; g.z = z ? [z.id, r2(z.left)] : 0; link.send(g);
   }
   setInterval(() => { if (N.on()) push(); }, 100);
   N.say = i => { if (!N.on() || !SAY[i] || performance.now() - (N.saidAt || -9e3) < 900) return; N.saidAt = performance.now(); sayI = i; sayN++; UI.pop(SAY[i], GAME.p.x, GAME.p.y + 2.7); AUDIO.play('click'); };
@@ -113,10 +113,10 @@ const NET = (() => {
   const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
   function safeLook(k) { const o = { ...TW.LOOK0 }; if (k && typeof k === 'object') for (const id in o) { const w = TW.WARD[id], v = k[id]; if (w.cols ? w.cols.includes(v) : w.items.some(i => i[0] === v)) o[id] = v; } return o; }
   function read(g) {
-    if (!g || typeof g !== 'object' || g.v !== 1) return null; const x = num(g.x, -80, 1010), arr = v => (Array.isArray(v) ? v : null), b = arr(g.b), h = arr(g.h), c = arr(g.c), s = arr(g.s) || [0, 0], e = arr(g.e);
-    const o = { n: clean(g.n) || 'Fisher', l: Math.round(num(g.l, 1, TW.MAXLV, 1)), k: safeLook(g.k), o: 'fsb'.includes(g.o) && g.o ? g.o[0] : 'f', x, y: num(g.y, -60, 20), d: g.d < 0 ? -1 : 1, vx: num(g.vx, -30, 30), vy: num(g.vy, -30, 30), a: !!g.a, u: !!g.u, r: Math.round(num(g.r, 0, TW.RODS.length - 1)), f: ST[Math.round(num(g.f, 0, 6))], s: [Math.round(num(s[0], 0, SAY.length - 1)), num(s[1], 0, 1e9)], w: num(g.w, 0, 1e15, 1e15), t: num(g.t, 0, 24, -1) };
-    o.b = b ? [Math.round(num(b[0], 0, TW.BOATS.length - 1)), num(b[1], 0, 1010), num(b[2], -30, 30), b[3] < 0 ? -1 : 1] : null; if (o.o === 'b' && !o.b) o.o = 'f';
-    o.h = h ? [num(h[0], x - 40, x + 40, x), num(h[1], x - 40, x + 40, x), num(h[2], -60, 10)] : null; o.c = c && Object.hasOwn(TW.fish, c[0]) ? [c[0], Object.hasOwn(TW.MUTS, c[1]) ? c[1] : '', num(c[2], 0.3, 3, 1)] : null; o.e = e && Object.hasOwn(TW.EVENTS, e[0]) ? [e[0], num(e[1], 0, TW.EVENTS[e[0]].hours)] : null; return o;
+    if (!g || typeof g !== 'object' || g.v !== 1) return null; const x = num(g.x, -80, 1010), arr = v => (Array.isArray(v) ? v : null), b = arr(g.b), h = arr(g.h), c = arr(g.c), s = arr(g.s) || [0, 0], e = arr(g.e), z = arr(g.z);
+    const o = { n: clean(g.n) || 'Fisher', l: Math.round(num(g.l, 1, TW.MAXLV, 1)), k: safeLook(g.k), o: 'fsb'.includes(g.o) && g.o ? g.o[0] : 'f', x, y: num(g.y, -60, 20), d: g.d < 0 ? -1 : 1, vx: num(g.vx, -60, 60), vy: num(g.vy, -30, 30), a: !!g.a, u: !!g.u, r: Math.round(num(g.r, 0, TW.RODS.length - 1)), f: ST[Math.round(num(g.f, 0, 6))], s: [Math.round(num(s[0], 0, SAY.length - 1)), num(s[1], 0, 1e9)], w: num(g.w, 0, 1e15, 1e15), t: num(g.t, 0, 24, -1) };
+    o.b = b ? [Math.round(num(b[0], 0, TW.BOATS.length - 1)), num(b[1], 0, 1010), num(b[2], -60, 60), b[3] < 0 ? -1 : 1] : null; if (o.o === 'b' && !o.b) o.o = 'f';
+    o.h = h ? [num(h[0], x - 40, x + 40, x), num(h[1], x - 40, x + 40, x), num(h[2], -60, 10)] : null; o.c = c && Object.hasOwn(TW.fish, c[0]) ? [c[0], Object.hasOwn(TW.MUTS, c[1]) ? c[1] : '', num(c[2], 0.3, 3, 1)] : null; o.e = e && Object.hasOwn(TW.EVENTS, e[0]) ? [e[0], num(e[1], 0, TW.EVENTS[e[0]].hours)] : null; o.z = z && Object.hasOwn(TW.SEA_EVENTS, z[0]) ? [z[0], num(z[1], 0, TW.SEA_EVENTS[z[0]].hours)] : null; return o;
   }
   function hear(id, raw) {
     const g = read(raw); let q = N.peers.get(id); if (!g) { if (q) { UI.toast(q.g.n + ' left.'); drop(id); UI.netChanged(); } return; }
@@ -135,6 +135,7 @@ const NET = (() => {
     if (!N.on()) return; const S = GAME.S, q = leader(), age = v => (performance.now() - v.at) / 1000 * 24 / 600;
     if (q && q.g.t >= 0) { const h = (q.g.t + Math.min(age(q), 0.5)) % 24, d = Math.abs(((h - S.hour + 36) % 24) - 12); if (d > 0.06) S.hour = h; }
     if (!GAME.evt) for (const o of list()) if (o.g.e) { const left = o.g.e[1] - age(o); if (left > 0.35) { GAME.startEvent(o.g.e[0]); GAME.evt.left = left; break; } }
+    if (!GAME.sea) for (const o of list()) if (o.g.z) { const left = o.g.z[1] - age(o); if (left > 0.35) { GAME.startSea(o.g.z[0]); GAME.sea.left = left; break; } }
   };
 
   // ---- drawing the others --------------------------------------------------

@@ -164,7 +164,7 @@ const MODELS = (() => {
     gold: h => { const l = lum(h); return hex(178 + l * 77, 112 + l * 120, 12 + l * 90); },
   };
   // Profiles: H height, W width, p where the body is fattest (small = front), n tail stalk
-  const FORM = { slim: [0.2, 0.12, 0.8, 0.25], std: [0.36, 0.2, 0.75, 0.22], round: [0.46, 0.34, 0.65, 0.22], tall: [0.62, 0.16, 0.8, 0.16], long: [0.22, 0.16, 0.75, 0.4], cat: [0.34, 0.32, 0.5, 0.2], puff: [0.66, 0.6, 0.85, 0.14], angel: [0.66, 0.14, 0.85, 0.14], crown: [0.46, 0.32, 0.65, 0.22], leaf: [0.24, 0.14, 0.7, 0.25], shark: [0.28, 0.24, 0.65, 0.16], bill: [0.26, 0.18, 0.6, 0.14], fang: [0.5, 0.3, 0.55, 0.16], angler: [0.6, 0.5, 0.55, 0.16], moon: [0.98, 0.3, 1, 0.6], koi: [0.32, 0.26, 0.65, 0.22], eel: [0.12, 0.1, 0.5, 0.5], spirit: [0.17, 0.14, 0.45, 0.42], lion: [0.4, 0.26, 0.68, 0.2], mola: [0.8, 0.26, 1, 0.62], hammer: [0.28, 0.22, 0.65, 0.16] };
+  const FORM = { slim: [0.2, 0.12, 0.8, 0.25], std: [0.36, 0.2, 0.75, 0.22], round: [0.46, 0.34, 0.65, 0.22], tall: [0.62, 0.16, 0.8, 0.16], long: [0.22, 0.16, 0.75, 0.4], cat: [0.34, 0.32, 0.5, 0.2], puff: [0.66, 0.6, 0.85, 0.14], angel: [0.66, 0.14, 0.85, 0.14], crown: [0.46, 0.32, 0.65, 0.22], leaf: [0.24, 0.14, 0.7, 0.25], shark: [0.28, 0.24, 0.65, 0.16], goblin: [0.25, 0.2, 0.6, 0.15], bill: [0.26, 0.18, 0.6, 0.14], fang: [0.5, 0.3, 0.55, 0.16], angler: [0.6, 0.5, 0.55, 0.16], moon: [0.98, 0.3, 1, 0.6], koi: [0.32, 0.26, 0.65, 0.22], eel: [0.12, 0.1, 0.5, 0.5], spirit: [0.17, 0.14, 0.45, 0.42], lion: [0.4, 0.26, 0.68, 0.2], mola: [0.8, 0.26, 1, 0.62], hammer: [0.28, 0.22, 0.65, 0.16] };
   // A fish faces +x and is 1 long. Returns { body, tail } meshes' geometry; the tail wags.
   function fishGeo(def, mut) {
     const key = def.id + (mut || ''); if (cache['f' + key]) return cache['f' + key];
@@ -172,7 +172,14 @@ const MODELS = (() => {
     const [back, belly, fin, acc] = def.cols, L = def.look, gl = mut === 'gold' ? -0.35 : mut ? -0.16 : def.pat === 'glow' ? -0.55 : def.b === 4 ? -0.22 : -0.07, g = { j: 0.04, g: gl };
     const eye = (x, y, z, r, gg) => { for (const s of [1, -1]) { B.ball(x, y, z * s, r * 1.5, r * 1.5, r * 0.8, '#ffffff', { j: 0, g: gg || -0.1 }); B.recolor = null; B.ball(x + r * 0.12, y, (z + r * 0.35) * s, r * 0.8, r * 0.95, r * 0.5, mut === 'albino' ? '#d83a50' : '#15131f', { j: 0 }); if (mut) B.recolor = MUTCOL[mut]; } };
     let tx = -0.36;
-    if (L === 'squid') {
+    if (L === 'kraken') { // the colossal squid: mantle, wide fins, one great eye a side, eight arms and two long hooks
+      B.cone(-0.4, 0, 0, 0.12, 0.2, back, { ...g, rz: Math.PI / 2, n: 8 }).cyl(-0.17, 0, 0, 0.13, 0.12, 0.28, back, { ...g, rz: Math.PI / 2, n: 8 }).cyl(0.02, 0, 0, 0.1, 0.13, 0.14, back, { ...g, rz: Math.PI / 2, n: 8 }).ball(0.11, 0, 0, 0.16, 0.17, 0.17, belly, g);
+      for (const s of [1, -1]) B.tri([-0.5, 0, 0], [-0.33, 0.24 * s, 0.04], [-0.16, 0.08 * s, 0], fin, g);
+      for (let i = 0; i < 9; i++) B.ball(-0.4 + i * 0.05, Math.sin(i * 2.3) * 0.07, 0.1, 0.03, 0.03, 0.03, acc, { g: -0.9, j: 0 });
+      for (let i = 0; i < 8; i++) { const an = i / 8 * 6.28, cy = Math.cos(an), cz = Math.sin(an); for (let k = 0; k < 4; k++) B.box(0.19 + k * 0.055, cy * (0.05 + k * 0.018) + Math.sin(k * 1.6 + i) * 0.012, cz * (0.05 + k * 0.018), 0.07, 0.034 - k * 0.006, 0.034 - k * 0.006, (i + k) % 2 ? fin : back, { ...g, rz: cy * 0.3 }); }
+      for (const s of [1, -1]) { for (let k = 0; k < 6; k++) B.box(0.2 + k * 0.058, s * (0.03 + Math.sin(k * 0.7) * 0.05), 0.06, 0.066, 0.016, 0.016, belly, { ...g, rz: s * Math.cos(k * 0.7) * 0.4 }); B.box(0.54, s * 0.015, 0.06, 0.07, 0.045, 0.03, fin, g).cone(0.57, s * 0.04, 0.06, 0.012, 0.05, acc, { j: 0, n: 4 }); }
+      eye(0.12, 0.02, 0.085, 0.034, -0.5); tx = -9;
+    } else if (L === 'squid') {
       B.cone(-0.32, 0, 0, 0.17, 0.34, back, { ...g, rz: Math.PI / 2, n: 8 }).cyl(-0.02, 0, 0, 0.17, 0.13, 0.3, back, { ...g, rz: Math.PI / 2, n: 8 }).ball(0.17, 0, 0, 0.22, 0.24, 0.24, belly, g);
       for (const s of [1, -1]) B.tri([-0.46, 0, 0], [-0.2, 0.22 * s, 0.05], [-0.14, 0.1 * s, 0], fin, g);
       for (let i = 0; i < 6; i++) { const an = i / 6 * 6.28; B.box(0.36 + (i % 2) * 0.05, Math.cos(an) * 0.07, Math.sin(an) * 0.07, 0.3, 0.035, 0.035, i % 2 ? fin : back, { ...g, rz: Math.cos(an) * 0.35 }); }
@@ -217,13 +224,18 @@ const MODELS = (() => {
       const eyR = eel ? 0.035 : L === 'fang' || L === 'angler' ? 0.04 : 0.032 + H * 0.06;
       eye(half - 0.15, hy * 0.25 + wav(0.12), W * 0.36, eyR);
       // fins
-      if (L === 'shark' || L === 'hammer') B.tri([0.08, hy * 0.85, 0], [-0.12, hy + 0.2, 0], [-0.1, hy * 0.7, 0], fin, g).tri([-0.26, hy * 0.4, 0], [-0.34, hy * 0.4 + 0.09, 0], [-0.33, hy * 0.2, 0], fin, g);
+      if (L === 'shark' || L === 'hammer' || L === 'goblin') B.tri([0.08, hy * 0.85, 0], [-0.12, hy + 0.2, 0], [-0.1, hy * 0.7, 0], fin, g).tri([-0.26, hy * 0.4, 0], [-0.34, hy * 0.4 + 0.09, 0], [-0.33, hy * 0.2, 0], fin, g);
       else if (eel) for (let i = 1; i < 11; i++) { const t = i / 12, t2 = t + 1 / 12, y = u => H * rad(u) * 0.45 + wav(u); B.quad([half - t * 2 * half, y(t), 0], [half - t * 2 * half - 0.02, y(t) + (L === 'spirit' ? 0.15 + (i % 2) * 0.06 : 0.06), 0], [half - t2 * 2 * half - 0.02, y(t2) + (L === 'spirit' ? 0.21 - (i % 2) * 0.06 : 0.06), 0], [half - t2 * 2 * half, y(t2), 0], fin, g); }
       else if (L === 'bill') B.quad([0.24, hy * 0.75, 0], [0.2, hy + 0.2, 0], [-0.16, hy + 0.12, 0], [-0.22, hy * 0.5, 0], fin, g).cone(0.6, -0.01, 0, 0.03, 0.46, acc, { ...g, rz: -Math.PI / 2, n: 5 });
       else B.quad([0.14, hy * 0.85, 0], [0.02, hy + 0.1 * big, 0], [-0.22, hy * 0.7 + 0.07 * big, 0], [-0.26, hy * 0.4, 0], fin, g);
       if (!eel) B.tri([-0.06, -hy * 0.8, 0], [-0.2, -hy - 0.07 * big, 0], [-0.26, -hy * 0.35, 0], fin, g);
       for (const s of [1, -1]) if (!eel) B.tri([0.12, -0.02, W * 0.42 * s], [-0.06, -0.05 - 0.04 * big, (W * 0.5 + 0.1) * s], [0.02, -0.12 - 0.04 * big, (W * 0.45 + 0.04) * s], fin, g);
       if (L === 'hammer') { B.box(0.37, 0.01, 0, 0.1, 0.07, 0.5, back, g); for (const s of [1, -1]) B.ball(0.39, 0.02, 0.25 * s, 0.07, 0.07, 0.05, '#15131f', { j: 0 }); }
+      if (def.beast) { // gills, jaws and long side fins
+        for (const s of [1, -1]) { for (let i = 0; i < 4; i++) B.box(0.2 - i * 0.022, -0.005, W * 0.485 * s, 0.007, 0.07, 0.012, acc, { j: 0 }); B.tri([0.12, -0.03, W * 0.42 * s], [-0.1, -0.14, (W * 0.5 + 0.17) * s], [0.0, -0.05, W * 0.45 * s], fin, g); }
+        const jx = L === 'goblin' ? 0.36 : L === 'hammer' ? 0.29 : 0.33, jy = L === 'goblin' ? -0.065 : -hy * 0.36; B.box(jx, jy, 0, 0.13, 0.022, W * 0.5, '#3a1420', { j: 0 }); for (let i = 0; i < 5; i++) for (const s of [1, -1]) B.cone(jx + 0.055 - i * 0.026, jy + (i % 2 ? 0.012 : -0.012), W * 0.25 * s, 0.008, 0.032, '#ffffff', { j: 0, n: 4, rz: i % 2 ? Math.PI : 0 });
+        if (L === 'goblin') B.box(0.46, 0.035, 0, 0.26, 0.028, 0.07, back, { ...g, rz: 0.06 }).cone(0.62, 0.044, 0, 0.026, 0.12, back, { ...g, rz: -Math.PI / 2 + 0.06, n: 5 }).box(0.4, -0.085, 0, 0.12, 0.03, W * 0.45, belly, g);
+      }
       if (L === 'mola') B.tri([-0.12, hy * 0.7, 0], [-0.34, hy + 0.36, 0], [-0.34, hy * 0.5, 0], fin, g).tri([-0.12, -hy * 0.7, 0], [-0.34, -hy - 0.34, 0], [-0.34, -hy * 0.5, 0], fin, g);
       if (L === 'lion') { for (let i = 0; i < 8; i++) { const x = 0.2 - i * 0.058; B.box(x - 0.04, hy * 0.8 + 0.13, 0, 0.02, 0.34 - Math.abs(i - 3) * 0.025, 0.02, i % 2 ? acc : fin, { ...g, rz: 0.35 }); } for (const s of [1, -1]) for (let i = 0; i < 6; i++) B.box(0.02 - i * 0.05, -0.06 - i * 0.028, (W * 0.5 + 0.09) * s, 0.34, 0.022, 0.02, i % 2 ? acc : fin, { ...g, rz: 0.5 + i * 0.22, ry: 0.35 * s }); }
       if (L === 'spirit') { for (const s of [1, -1]) { B.box(0.36, 0.14, 0.04 * s, 0.02, 0.2, 0.02, acc, { g: -1.2, j: 0, rz: 0.5 }).box(0.36, 0.22, 0.05 * s, 0.1, 0.02, 0.02, acc, { g: -1.2, j: 0, rz: 0.4 }); B.box(0.5, -0.1, 0.05 * s, 0.02, 0.22, 0.015, acc, { g: -1.2, j: 0, rz: -0.5 }); B.tri([0.2, -0.03, 0.05 * s], [0.02, -0.26, 0.2 * s], [0.06, -0.04, 0.05 * s], fin, g).tri([-0.14, 0, 0.04 * s], [-0.34, -0.2, 0.16 * s], [-0.26, 0, 0.03 * s], fin, g); } for (let i = 0; i < 5; i++) B.ball(0.3 - i * 0.16, wav(0.2 + i * 0.16) + 0.01, 0.07, 0.05, 0.05, 0.04, acc, { g: -2.2, j: 0 }); }
@@ -235,17 +247,17 @@ const MODELS = (() => {
       if (L === 'fang' || L === 'angler') { B.box(half - 0.07, -hy * 0.42, 0, 0.2, 0.05, W * 0.6, '#120c16', { j: 0 }); for (let i = 0; i < 4; i++) for (const s of [1, -1]) B.cone(half - 0.02 - i * 0.045, -hy * 0.42 + (i % 2 ? 0.05 : -0.04), W * 0.3 * s, 0.013, 0.1, '#f7f0da', { j: 0, n: 4, rz: i % 2 ? Math.PI : 0 }); }
       if (L === 'angler') B.box(0.2, hy + 0.08, 0, 0.025, 0.2, 0.025, fin, { ...g, rz: -0.4 }).box(0.32, hy + 0.16, 0, 0.2, 0.02, 0.02, fin, g).ball(0.43, hy + 0.11, 0, 0.11, 0.11, 0.11, acc, { g: -3, j: 0 });
       if (L === 'moon') { for (const [x, y, r] of [[0.1, 0.2, 0.15], [-0.12, -0.05, 0.2], [0.06, -0.24, 0.11], [-0.18, 0.26, 0.09]]) B.ball(x, y, W * 0.42, r, r, 0.06, fin, { ...g, g: -0.3 }); tx = -0.38; }
-      const th = L === 'spirit' ? 0.3 : L === 'mola' ? 0.3 : L === 'hammer' || L === 'shark' || L === 'bill' ? 0.28 : L === 'angel' || L === 'crown' || L === 'koi' ? 0.24 : L === 'eel' ? 0.07 : 0.17, tl = L === 'eel' ? 0.1 : L === 'mola' ? 0.07 : L === 'spirit' ? 0.42 : L === 'koi' || L === 'angel' ? 0.3 : 0.2; tx = -half + 0.03;
+      const th = L === 'spirit' ? 0.3 : L === 'mola' ? 0.3 : L === 'hammer' || L === 'shark' || L === 'bill' ? 0.28 : L === 'goblin' ? 0.2 : L === 'angel' || L === 'crown' || L === 'koi' ? 0.24 : L === 'eel' ? 0.07 : 0.17, tl = L === 'eel' ? 0.1 : L === 'mola' ? 0.07 : L === 'spirit' ? 0.42 : L === 'koi' || L === 'angel' ? 0.3 : 0.2; tx = -half + 0.03;
       const ty = wav(1), g2 = def.pat === 'glowline' ? { ...g, g: -0.9 } : g;
       T.tri([0.02, ty + 0.02, 0], [-tl, ty + th, 0], [-tl * 0.5, ty, 0], fin, g2).tri([0.02, ty - 0.02, 0], [-tl, ty - th * 0.9, 0], [-tl * 0.5, ty, 0], fin, g2).tri([0.02, ty + 0.03, 0], [-tl * 0.5, ty, 0], [0.02, ty - 0.03, 0], fin, g2);
     }
     return cache['f' + key] = { body: B.geo(), tail: tx > -5 ? T.geo() : null, tx };
   }
-  const fishLen = (def, ratio) => Math.min(5.6, 0.5 + 0.36 * Math.pow(def.kg, 0.4) * Math.cbrt(ratio)) * (def.look === 'eel' ? 1.5 : def.look === 'spirit' ? 1.45 : 1);
+  const fishLen = (def, ratio) => def.beast ? def.size * Math.cbrt(ratio) : Math.min(5.6, 0.5 + 0.36 * Math.pow(def.kg, 0.4) * Math.cbrt(ratio)) * (def.look === 'eel' ? 1.5 : def.look === 'spirit' ? 1.45 : 1);
   function fishMesh(def, mut) {
     const g = new THREE.Group(), body = new THREE.Mesh(undefined, world), tail = new THREE.Mesh(undefined, world); g.add(body, tail); body.castShadow = true; g.userData = { body, tail };
     g.setFish = (d, m) => { const q = fishGeo(d, m); body.geometry = q.body; tail.visible = !!q.tail; if (q.tail) { tail.geometry = q.tail; tail.position.x = q.tx; } g.def = d; };
-    g.wag = (t, amt) => { const L = g.def.look; tail.rotation.y = Math.sin(t) * 0.75 * amt; body.rotation.y = Math.sin(t - 1) * 0.12 * amt; if (L === 'horse') body.rotation.z = Math.sin(t * 0.3) * 0.1; else body.rotation.z = 0; if (L === 'jelly' || L === 'squid') { const k = 1 + Math.sin(t * 0.45) * 0.12; body.scale.set(L === 'squid' ? k : 1 / k, L === 'jelly' ? k : 1, 1 / k); } else if (L === 'ray') body.scale.set(1, 1 + Math.sin(t * 0.4) * 0.3, 1); else body.scale.set(1, 1, 1); };
+    g.wag = (t, amt) => { const L = g.def.look; tail.rotation.y = Math.sin(t) * 0.75 * amt; body.rotation.y = Math.sin(t - 1) * 0.12 * amt; if (L === 'horse') body.rotation.z = Math.sin(t * 0.3) * 0.1; else body.rotation.z = 0; if (L === 'jelly' || L === 'squid' || L === 'kraken') { const k = 1 + Math.sin(t * 0.45) * 0.12; body.scale.set(L !== 'jelly' ? k : 1 / k, L === 'jelly' ? k : 1, 1 / k); } else if (L === 'ray') body.scale.set(1, 1 + Math.sin(t * 0.4) * 0.3, 1); else body.scale.set(1, 1, 1); };
     if (def) g.setFish(def, mut); return g;
   }
 
@@ -277,21 +289,49 @@ const MODELS = (() => {
       B.box(1.3, 1.0, 0, 2.2, 1.9, 1.6, '#e6e2f0').box(1.2, 2.02, 0, 2.6, 0.16, 1.95, '#2a2f55').box(1.0, 2.55, 0, 1.3, 0.95, 1.3, '#e6e2f0').box(1.0, 3.08, 0, 1.6, 0.13, 1.6, '#2a2f55').box(1.1, 2.62, 0.66, 0.9, 0.42, 0.04, '#9ff5ea', { g: 1.8, j: 0 });
       for (const x of [0.7, 1.4, 2.0]) B.ball(x, 1.15, 0.8, 0.4, 0.4, 0.08, '#ffe0a0', { g: 1.8, j: 0 });
       B.box(-1.9, 2.1, 0, 0.12, 4.1, 0.12, '#4a4460').box(-2.6, 3.3, 0, 1.9, 0.09, 0.09, '#4a4460', { rz: 0.4 }).box(1, 3.7, 0, 0.08, 1.2, 0.08, '#4a4460').box(0.8, 4.0, 0, 0.5, 0.24, 0.03, '#ff6f52', { j: 0 }).box(-3.1, 0.5, 0.5, 0.8, 0.7, 0.7, '#48c9bd').box(-3.1, 0.87, 0.5, 0.86, 0.05, 0.76, '#2f8f88'); lamp(B, -1.9, 4.15, 0.12, 1.5); lamp(B, 2.75, 2.0, 0.5, 1.3); ringBuoy(B, -0.2, 0.55, 1.18); return { B, len: 8, deck: 0.05, stand: -0.75, lamp: [-1.9, 4, 0.4], lamp2: [3, 1.9, 0.9], motor: -3.9, prow: 1.4 }; },
+    () => { const B = new Builder(); hull(B, 2.9, 1.05, 0.8, '#f4f7fa', '#ff6f52', '#2c2f3a');
+      B.box(-0.5, 0.55, 0, 1.05, 0.26, 0.4, '#2c2f3a', { j: 0 }).box(-1.02, 0.72, 0, 0.2, 0.2, 0.36, '#2c2f3a', { j: 0 }).box(0.5, 0.52, 0, 0.8, 0.36, 0.62, '#ff6f52', { rz: -0.18, j: 0 }).box(0.5, 0.71, 0, 0.6, 0.04, 0.2, '#ffd24f', { rz: -0.18, j: 0 }).box(0.3, 0.86, 0, 0.1, 0.4, 0.1, '#2c2f3a', { rz: 0.35, j: 0 }).box(0.22, 1.05, 0, 0.08, 0.08, 0.86, '#2c2f3a', { j: 0 }).box(0.5, 0.92, 0, 0.05, 0.26, 0.5, '#9fe3f2', { rz: 0.6, g: -0.2, j: 0 });
+      for (const s of [1, -1]) B.box(0, 0.2, 0.53 * s, 1.5, 0.09, 0.05, '#2fb8d8', { g: 0.6, j: 0 }); B.box(-1.5, 0.12, 0, 0.16, 0.2, 0.3, '#2c2f3a', { j: 0 }); lamp(B, 1.0, 0.62, 0, 0.8); return { B, len: 2.9, deck: 0.05, stand: -0.42, lamp: [1.3, 0.8, 0.4], motor: -1.5, prow: 0.7, jet: true }; },
   ];
   function boat(i) { const d = BOAT[i](), g = new THREE.Group(); g.add(mesh(d.B)); if (d.row) { g.oars = [1, -1].map(s => { const o = new THREE.Group(); o.position.set(0.15, 0.5, 0.62 * s); o.add(mesh(new Builder().box(-0.1, -0.12, 0.45 * s, 0.06, 0.06, 1.5, '#b98a52').box(-0.1, -0.12, 1.2 * s, 0.22, 0.04, 0.4, '#e0563f'))); g.add(o); return o; }); } delete d.B; g.info = d; return g; }
 
   // ---- rod: five joints that bend ------------------------------------------
   function rod(i) {
-    const R = TW.RODS[i], root = new THREE.Group(), joints = []; let at = root; const n = 5, l = 0.42;
-    for (let k = 0; k < n; k++) { const j = new THREE.Group(); j.position.x = k ? l : 0; const w = 0.085 - k * 0.013; const B = new Builder().box(l / 2, 0, 0, l, w, w, k % 2 ? R.col[1] : R.col[0], { j: 0, g: i === 5 && k > 2 ? -1 : 0 }); if (!k) B.box(-0.08, 0, 0, 0.3, 0.11, 0.11, '#3a2c28', { j: 0 }).cyl(0.2, -0.1, 0, 0.09, 0.09, 0.12, '#d8dbe2', { rx: 1.57, j: 0 }); j.add(mesh(B)); at.add(j); joints.push(j); at = j; }
+    if (i === 6) return grapple(); const R = TW.RODS[i], root = new THREE.Group(), joints = []; let at = root; const n = 5, l = 0.42;
+    for (let k = 0; k < n; k++) { const j = new THREE.Group(); j.position.x = k ? l : 0; const w = 0.085 - k * 0.013; const B = new Builder().box(l / 2, 0, 0, l, w, w, k % 2 ? R.col[1] : R.col[0], { j: 0, g: i === 5 && k > 2 ? -1 : i === 7 && k % 2 ? -1.6 : 0 }); if (i === 7) { B.box(l * 0.8, w * 0.75, 0, 0.09, 0.1, 0.05, '#ffb13d', { g: -2, j: 0, rz: 0.6 }); if (!k) B.ball(0.2, -0.1, 0.08, 0.15, 0.15, 0.08, '#ffd24f', { g: -2, j: 0 }); } if (!k) B.box(-0.08, 0, 0, 0.3, 0.11, 0.11, '#3a2c28', { j: 0 }).cyl(0.2, -0.1, 0, 0.09, 0.09, 0.12, '#d8dbe2', { rx: 1.57, j: 0 }); j.add(mesh(B)); at.add(j); joints.push(j); at = j; }
     const tip = new THREE.Object3D(); tip.position.x = l; at.add(tip); root.joints = joints; root.tip = tip; return root;
   }
+
+  const claw = B => { B.cyl(0.1, 0, 0, 0.06, 0.08, 0.26, '#b9c2cc', { rz: Math.PI / 2, n: 6, j: 0 }); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.5, y = Math.cos(a), z = Math.sin(a); B.box(0.26, y * 0.1, z * 0.1, 0.22, 0.06, 0.06, '#d8dee6', { rz: y * 0.7, j: 0 }).box(0.36, y * 0.17, z * 0.17, 0.08, 0.06, 0.06, '#d8dee6', { rz: -y * 0.4, j: 0 }).cone(0.3, y * 0.2, z * 0.2, 0.04, 0.14, '#ff5a44', { rz: Math.PI / 2, n: 4, j: 0 }); } return B; };
+  function grapple() { // the Beast Hunter: a thick launcher that hardly bends, with a claw in the mouth
+    const root = new THREE.Group(), joints = []; let at = root; const l = 0.3;
+    for (let k = 0; k < 5; k++) {
+      const j = new THREE.Group(), B = new Builder(), w = [0.2, 0.22, 0.18, 0.17, 0.2][k]; j.position.x = k ? l : 0; B.box(l / 2, 0, 0, l + 0.01, w, w, ['#4a4f5c', '#b8352f', '#4a4f5c', '#5d6472', '#2f333d'][k], { j: 0 });
+      if (!k) B.box(-0.2, -0.06, 0, 0.34, 0.2, 0.14, '#6a4630', { j: 0 }).box(0.06, -0.2, 0, 0.1, 0.24, 0.1, '#2f333d', { j: 0 }); if (k === 1) B.cyl(0.12, -0.2, 0, 0.17, 0.17, 0.22, '#d9a441', { rx: 1.57, n: 10, j: 0 }).cyl(0.12, -0.2, 0.13, 0.07, 0.07, 0.06, '#2f333d', { rx: 1.57, j: 0 }); if (k === 3) B.box(0.1, 0.12, 0, 0.1, 0.08, 0.04, '#ffd24f', { g: 0.6, j: 0 }); if (k === 4) claw(B);
+      j.add(mesh(B)); at.add(j); joints.push(j); at = j;
+    }
+    const tip = new THREE.Object3D(); tip.position.x = l + 0.1; at.add(tip); root.joints = joints; root.tip = tip; root.stiff = 0.22; return root;
+  }
+  const clawMesh = () => mesh(claw(new Builder()), false);
 
   // ---- treasure and items --------------------------------------------------
   function chest(big) {
     const g = new THREE.Group(), lid = new THREE.Group(), w = big ? 1.25 : 1, c = big ? '#5a3f7a' : '#8a5a34', m = '#f2c94a';
     g.add(mesh(new Builder().box(0, 0.26, 0, w, 0.52, 0.66, c).box(0, 0.08, 0, w + 0.06, 0.1, 0.72, m, { g: -0.15 }).box(-w / 2 + 0.06, 0.28, 0, 0.12, 0.54, 0.71, m, { g: -0.15 }).box(w / 2 - 0.06, 0.28, 0, 0.12, 0.54, 0.71, m, { g: -0.15 }).box(0, 0.5, 0, w - 0.16, 0.06, 0.5, '#ffe27a', { g: -1.4, j: 0.2 }), false));
     lid.position.set(0, 0.53, -0.33); lid.add(mesh(new Builder().box(0, 0.1, 0.33, w, 0.2, 0.66, c).box(0, 0.23, 0.33, w * 0.97, 0.1, 0.46, c).box(-w / 2 + 0.06, 0.14, 0.33, 0.12, 0.3, 0.69, m, { g: -0.15 }).box(w / 2 - 0.06, 0.14, 0.33, 0.12, 0.3, 0.69, m, { g: -0.15 }).box(0, 0.02, 0.68, 0.2, 0.24, 0.06, m, { g: -0.4 }), false)); g.add(lid); g.lid = lid; return g;
+  }
+  function crate() { // what washes up in the first two seas
+    const g = new THREE.Group(), lid = new THREE.Group(), B = new Builder().box(0, 0.3, 0, 0.84, 0.56, 0.6, '#a87a48', { j: 0.08 });
+    for (const y of [0.12, 0.48]) B.box(0, y, 0, 0.9, 0.1, 0.66, '#7c5630'); for (const s of [1, -1]) B.box(0.39 * s, 0.3, 0, 0.1, 0.6, 0.68, '#7c5630'); B.ball(-0.3, 0.16, 0.34, 0.2, 0.16, 0.08, '#5fae6a'); g.add(mesh(B, false));
+    lid.position.set(0, 0.58, -0.3); lid.add(mesh(new Builder().box(0, 0.05, 0.3, 0.92, 0.1, 0.68, '#b98a52').box(0, 0.11, 0.3, 0.2, 0.04, 0.68, '#7c5630'), false)); g.add(lid); g.lid = lid; return g;
+  }
+  // a sea mountain that breaks the surface. The lava is separate so it can light up
+  function volcano(s) {
+    const B = new Builder(), Lv = new Builder(), R = y => 1.1 + Math.pow(Math.max(0, 6 - y) / 6, 1.35) * 3.6, g = new THREE.Group();
+    for (let i = 0; i < 12; i++) { const y = -24 + i * 2.5, h = 2.5; B.cyl(0, y + h / 2, 0, R(y + h), R(y), h, y < -0.5 ? '#2c2a44' : ['#4a3a44', '#3d3038', '#56444a'][i % 3], { n: 11, j: 0.12 }); }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; B.ball(Math.cos(a) * 1.1, 6 + (i % 3) * 0.14, Math.sin(a) * 1.1, 0.8, 0.5, 0.8, '#332830'); }
+    Lv.cyl(0, 6.08, 0, 0.95, 0.95, 0.2, '#ffffff', { n: 10, j: 0 }); for (const [a, n, w] of [[0.25, 9, 0.42], [-0.55, 6, 0.3], [0.85, 12, 0.34], [-0.1, 4, 0.5]]) for (let k = 0; k < n; k++) { const y = 5.8 - k * 0.5, an = a + Math.sin(k * 1.3 + a * 5) * 0.12, r = R(y) + 0.06; Lv.box(Math.sin(an) * r, y, Math.cos(an) * r, w, 0.62, 0.2, '#ffffff', { j: 0, rz: Math.sin(k * 1.3) * 0.2, ry: an }); }
+    g.add(mesh(B, false)); g.lava = new THREE.Mesh(Lv.geo(), new THREE.MeshBasicMaterial({ toneMapped: false })); g.add(g.lava); g.scale.set(s, s, s * 0.42); return g;
   }
   function wreck(b) {
     const B = new Builder(), w = ['', '#8a6a4c', '#6d5c3e', '#7c8592', '#4a3f66'][b], d = ['', '#6a4e36', '#4f4630', '#5f6876', '#352c50'][b];
@@ -334,5 +374,5 @@ const MODELS = (() => {
   };
   const item = id => { const b = new Builder(); ITEM[id](b); return mesh(b, false); };
 
-  return { chest, wreck, item, dress, Builder, U, world, mesh, person, applyPose, LOOKS, fishGeo, fishMesh, fishLen, boat, rod, lamp, ringBuoy };
+  return { crate, volcano, clawMesh, chest, wreck, item, dress, Builder, U, world, mesh, person, applyPose, LOOKS, fishGeo, fishMesh, fishLen, boat, rod, lamp, ringBuoy };
 })();
