@@ -1,0 +1,351 @@
+// Tidewick: the player, boats, fishing, sea life, quests, events and saving.
+const GAME = (() => {
+  const { lerp, clamp, smooth, ground, wave, DOCK, SPOTS } = WORLD, M = MODELS;
+  const KEY = 'tidewick.save', DAYSEC = 600; // one day is ten minutes
+  const G = { S: null, mode: 'title', t: 0, evt: null, prompt: null, hold: false };
+  const fresh = () => ({ v: 1, coins: 0, rod: 0, rods: [0], boat: -1, boats: [], store: 0, bag: [], eggs: [], hatch: [null, null], dex: {}, quests: {}, board: [], hour: 7.2, day: 1, maxB: 0, time: 0, caught: 0, earned: 0, sound: true, music: true, plan: [{ id: 'stars', at: 20.6 }], boatX: null, tips: {}, xp: 0, skills: {}, look: { ...TW.LOOK0 }, items: {}, gear: [], eq: [null, null, null], buffs: {}, arts: {}, stock: null, chests: 0, lv2: 1 });
+  let S = G.S = load();
+  function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1) { // older saves: count earlier catches as experience, and read the old event plan
+      if (d.xp === undefined) d.xp = (d.caught || 0) * 14; if (!Array.isArray(d.plan)) d.plan = []; if (!d.lv2) { d.xp = TW.carryXp(d.xp); d.lv2 = 1; }
+      return { ...fresh(), ...d, look: { ...TW.LOOK0, ...d.look } }; } } catch (e) { /* start fresh */ } return fresh(); }
+  G.save = () => { if (G.mode === 'title') return; try { S.boatX = B ? B.x : null; localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private window: play without saving */ } };
+  G.reset = () => { try { localStorage.removeItem(KEY); } catch (e) { /* nothing saved */ } G.mode = 'title'; location.reload(); };
+  G.hasSave = S.time > 5;
+
+  const key = {}, p = G.p = { x: 14, y: 1, vx: 0, vy: 0, dir: 1, yaw: 1.1, on: 'foot', ground: true, air: 22, step: 0, stride: 0 };
+  let me, rodM, boatM, B = null, line, bob, lureGlow, hero, npcs = [], swimmers = [], eggs = [], chests = [], cam = { x: 14, y: 3, zoom: 1 };
+  const F = G.F = { st: 'none', pow: 0, t: 0 };
+  const now = () => performance.now() / 1000; let finger = null;
+  const env = () => ({ hour: S.hour, event: G.evt ? G.evt.id : '', mutBoost: (1 + G.stat('mut')) * (G.on('gild') ? 3 : 1), size: G.stat('size') });
+  const say = (m, k) => UI.toast(m, k), snd = (n, ...a) => AUDIO.play(n, ...a);
+  const sk = id => S.skills[id] || 0, st = k => S.eq.reduce((a, id) => a + (id && TW.ITEMS[id].fx[k] || 0), 0), on = id => (S.buffs[id] || 0) > S.time; G.stat = st; G.on = on;
+  const rod = () => { const r = TW.RODS[S.rod]; return { ...r, control: r.control + sk('hands') * 0.006 + st('control') + (on('tea') ? 0.06 : 0), power: r.power * (1 + st('power')), luck: r.luck * (1 + sk('luck') * 0.03 + st('luck')) * (on('luck') ? 1.6 : 1) * (NET.near() ? 1.1 : 1), lure: r.lure * (1 + sk('bait') * 0.04 + st('lure')) * (on('chum') ? 2 : 1) }; }, airMax = G.airMax = () => 22 + sk('lungs') * 3 + st('air'), swimK = () => 1 + sk('lungs') * 0.04 + st('swim');
+  G.setDone = b => b > 0 && Object.keys(TW.ITEMS).every(i => TW.ITEMS[i].kind !== 'art' || TW.ITEMS[i].b !== b || S.arts[i]);
+  G.value = c => Math.round(TW.valueOf(c) * (1 + sk('trade') * 0.02 + st('sell')));
+  const cap = G.cap = () => TW.STORAGE[S.store].n;
+  const tmp = new THREE.Vector3();
+
+  // ---- set up --------------------------------------------------------------
+  G.init = canvas => {
+    WORLD.init(canvas); const sc = WORLD.scene;
+    G.setLook(); setRod();
+    line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(26 * 3), 3)), new THREE.LineBasicMaterial({ color: 0xf4f7ff })); line.frustumCulled = false; line.visible = false; sc.add(line);
+    bob = M.mesh(new M.Builder().ball(0, 0.02, 0, 0.26, 0.26, 0.26, '#ff5a44', { j: 0, g: 0.5 }).ball(0, -0.08, 0, 0.25, 0.16, 0.25, '#ffffff', { j: 0, g: 0.3 }).box(0, 0.2, 0, 0.04, 0.16, 0.04, '#2c2a33'), false); bob.visible = false; sc.add(bob);
+    lureGlow = M.mesh(new M.Builder().ball(0, 0, 0, 0.16, 0.16, 0.16, '#ffe9a0', { j: 0, g: -0.9 }).box(0, -0.14, 0, 0.04, 0.18, 0.04, '#d8dbe2'), false); lureGlow.visible = false; sc.add(lureGlow);
+    hero = M.fishMesh(TW.fish.perch, ''); hero.visible = false; sc.add(hero);
+    for (const s of SPOTS) if (s.npc) { const n = M.person(M.LOOKS[s.npc]); const z = s.quest ? -0.75 : -1.25; n.root.position.set(s.x + (s.quest ? 0 : 1.2), s.x > 2 ? DOCK.y : ground(s.x), s.id === 'market' ? -3.1 : z); sc.add(n.root); npcs.push({ ...s, m: n, ph: Math.random() * 9, yaw: 0.4, z: n.root.position.z, px: n.root.position.x }); }
+    for (let i = 0; i < 16; i++) { const m = M.fishMesh(TW.fish.sprat, ''); m.visible = false; m.userData.body.castShadow = false; sc.add(m); swimmers.push({ m, live: false, ph: Math.random() * 9 }); }
+    for (let b = 0; b < 5; b++) for (let i = 0; i < 2; i++) eggs.push(newEgg(b, 0));
+    for (let b = 1; b < 5; b++) for (let i = 0; i < 3; i++) chests.push(newChest(b, i === 0)); if (!S.stock) S.stock = TW.stockFor(S.maxB, S.gear);
+    if (S.boat >= 0) setBoat(); if (!S.board.length) S.board = TW.boardFor(S.maxB); if (S.evt) G.evt = S.evt;
+    addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const k = e.code; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(k)) e.preventDefault(); if (e.repeat) return; key[k] = true; press(k); });
+    addEventListener('keyup', e => { key[e.code] = false; if (e.code === 'KeyF' || e.code === 'Space') release(e.code); }); addEventListener('blur', () => { for (const k in key) key[k] = false; G.hold = false; if (F.st === 'charge') F.st = 'none'; });
+    canvas.addEventListener('pointerdown', e => { if (e.button) return; const w = WORLD.toWorld(e.clientX, e.clientY); if (F.st === 'none' && Math.abs(w[0] - p.x) > 0.4 ) p.dir = Math.sign(w[0] - p.x); finger = e.pointerId; act(); }); const lift = e => { if (e.pointerId === finger) { finger = null; release('mouse'); } }; addEventListener('pointerup', lift); addEventListener('pointercancel', lift); canvas.addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('beforeunload', G.save); document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); });
+  };
+  G.setLook = () => { if (me) { WORLD.scene.remove(me.root); me.root.traverse(o => o.geometry && o.geometry.dispose()); } const pose = me && me.now; me = M.person(M.dress(S.look)); me.now = pose || null; WORLD.scene.add(me.root); };
+  G.level = () => TW.levelOf(S.xp); G.points = () => G.level().l - 1 - Object.values(S.skills).reduce((a, n) => a + n, 0);
+  G.learn = id => { if (G.points() < 1 || sk(id) >= TW.SKMAX) return; S.skills[id] = sk(id) + 1; snd('quest'); G.save(); };
+  const xpK = () => (1 + st('xp')) * (NET.near() ? 1.1 : 1);
+  function gain(n) { const was = G.level().l; S.xp += Math.round(n * xpK()); const l = G.level().l; if (l > was) { let c = 0; for (let i = was + 1; i <= l; i++) c += TW.reward(i); S.coins += c; S.earned += c; snd('level'); WORLD.burst(p.x, p.y + 1, 0.5, { n: 26, v: 2.4, up: 2, g: 3, c: ['#7dffe6', '#ffd24f', '#ffffff'], lit: 1.6, life: 1.3, spread: 0.8, sy: 1.4 }); setTimeout(() => UI.levelUp(l, c), F.st === 'show' ? 900 : 100); } }
+  function setRod() { if (rodM) WORLD.scene.remove(rodM); rodM = M.rod(S.rod); WORLD.scene.add(rodM); } G.setRod = setRod;
+  const moor = () => DOCK.x1 + 0.7 + M_LEN() / 2, M_LEN = () => boatM.info.len;
+  function setBoat(x) { if (boatM) WORLD.scene.remove(boatM); boatM = M.boat(S.boat); WORLD.scene.add(boatM); B = G.B = { x: Math.max(x || 0, moor()), v: 0, dir: 1, yaw: 0, info: boatM.info, d: TW.BOATS[S.boat] }; p.on === 'boat' && (p.x = B.x); } G.setBoat = setBoat;
+  function newEgg(b, wait) { const c = TW.BIOMES[b], g = new M.Builder(); for (let i = 0; i < 9; i++) g.ball((Math.random() - 0.5) * 0.7, 0.12 + Math.random() * 0.3, (Math.random() - 0.5) * 0.5, 0.26, 0.26, 0.26, c.egg[i % 2], { g: -0.75 }); const m = M.mesh(g, false); WORLD.scene.add(m); const e = { b, m, wait }; placeEgg(e); return e; }
+  function placeEgg(e) { const c = TW.BIOMES[e.b]; e.x = (e.b ? c.x0 + 12 : 34) + Math.random() * (c.x1 - c.x0 - (e.b ? 24 : 44)); e.y = ground(e.x); e.m.position.set(e.x, e.y, 0.2); }
+
+  // ---- sunken treasure -----------------------------------------------------
+  function newChest(b, wreck) { const m = M.chest(wreck); WORLD.scene.add(m); const c = { b, m, wreck, wait: 0, open: 0 }; placeChest(c); return c; }
+  function placeChest(c) { const s = TW.BIOMES[c.b]; do c.x = c.wreck ? WORLD.WRECKS[c.b] - 1.4 + Math.random() * 3 : s.x0 + 22 + Math.random() * (s.x1 - s.x0 - 40); while (!c.wreck && (Math.abs(c.x - WORLD.WRECKS[c.b]) < 14 || chests.some(o => o !== c && Math.abs(o.x - c.x) < 18))); c.y = ground(c.x); c.open = 0; c.m.lid.rotation.x = 0; c.m.position.set(c.x, c.y - 0.04, 0.35); c.m.rotation.set(0, -0.25, Math.atan2(ground(c.x + 0.5) - ground(c.x - 0.5), 1)); c.m.scale.setScalar(1); }
+  function openChest(c) {
+    c.open = 0.01; S.chests++; snd('chest'); const loot = TW.lootFor(c.b, S.gear, c.wreck), shown = [];
+    for (const l of loot) {
+      if (l.coins) { S.coins += l.coins; S.earned += l.coins; shown.push({ coins: l.coins }); continue; } const it = TW.ITEMS[l.id];
+      if (it.kind === 'gear') { S.gear.push(l.id); shown.push({ id: l.id, isNew: true }); } else if (it.kind === 'use') { S.items[l.id] = (S.items[l.id] || 0) + 1; shown.push({ id: l.id }); }
+      else { const first = !S.arts[l.id]; S.arts[l.id] = (S.arts[l.id] || 0) + 1; if (first) { shown.push({ id: l.id, isNew: true }); if (G.setDone(it.b)) setTimeout(() => { UI.banner('Set complete', `+10% luck in ${TW.BIOMES[it.b].name}, for good.`); snd('big'); }, 2500); } else { S.coins += it.pay; S.earned += it.pay; shown.push({ id: l.id, sold: it.pay }); } }
+    }
+    WORLD.burst(c.x, c.y + 0.7, 0.6, { n: 30, v: 1.9, up: 1.4, g: 0.8, c: ['#ffd24f', '#fff3b8', '#ffffff'], lit: 1.8, life: 1.6, spread: 0.7 }); UI.loot(shown, c.wreck); gain(Math.round((c.wreck ? 60 : 30) * (1 + c.b * 0.6))); G.save(); tip('items', 'Press I to see your items. You can wear three pieces of gear at once.');
+  }
+  G.wear = id => { const i = S.eq.indexOf(id); if (i >= 0) S.eq[i] = null; else { const f = S.eq.indexOf(null); if (f < 0) { snd('no'); return say('All three slots are full. Take something off first.', 'bad'); } S.eq[f] = id; } snd('climb'); p.air = Math.min(p.air, airMax()); G.save(); };
+  G.useItem = id => {
+    if (!(S.items[id] > 0)) return; const it = TW.ITEMS[id];
+    if (id === 'sky') { if (G.evt) { snd('no'); return say('The sky is already busy. Wait for this event to pass.', 'bad'); } const night = TW.isNight(S.hour), k = night ? ['stars', 'red'] : ['storm', 'fog']; startEvent(k[Math.floor(Math.random() * 2)]); }
+    else S.buffs[id] = Math.max(S.time, S.buffs[id] || 0) + it.secs;
+    S.items[id]--; snd('totem'); WORLD.burst(p.x, p.y + 1, 0.5, { n: 24, v: 1.6, up: 1.6, g: 0.5, c: ['#6dffb0', '#ffd24f', '#8fb0ff'], lit: 1.7, life: 1.5, spread: 0.8, sy: 1 }); if (id !== 'sky') say(`${it.name}: ${it.text}.`, 'good'); G.save();
+  };
+  G.buyItem = i => { const s = S.stock[i], it = s && TW.ITEMS[s.id]; if (!it || s.left < 1 || S.coins < it.cost) return snd('no'); S.coins -= it.cost; s.left--; if (it.kind === 'gear') S.gear.push(s.id); else S.items[s.id] = (S.items[s.id] || 0) + 1; snd('buy'); G.save(); };
+  G.nearestChest = () => { let b = null, d = 1e9; for (const c of chests) if (!c.wait && !c.open && c.b <= (B ? B.d.biome : 0)) { const q = Math.abs(c.x - p.x); if (q < d) { d = q; b = c; } } return b && { d: Math.round(d), dir: b.x > p.x ? 1 : -1 }; };
+  function chestLife(dt, t) {
+    const hw = WORLD.halfW() * cam.zoom + 2;
+    for (const c of chests) {
+      if (c.wait > 0) { if ((c.wait -= dt) <= 0) { c.wait = 0; placeChest(c); } else { c.m.visible = false; continue; } }
+      const seen = Math.abs(c.x - cam.x) < hw; c.m.visible = seen; if (c.open) { c.open += dt; c.m.lid.rotation.x = -Math.min(1.9, c.open * 5); if (c.open > 2.6) c.m.scale.setScalar(Math.max(0.01, 1 - (c.open - 2.6) * 2)); if (c.open > 3.1) c.wait = c.wreck ? 300 + Math.random() * 120 : 150 + Math.random() * 120; continue; }
+      if (seen) { if (Math.random() < dt * 2.2) WORLD.burst(c.x, c.y + 0.8, 0.6, { n: 1, v: 0.12, up: 0.9, g: -0.9, spread: 0.7, c: ['#ffd24f', '#fff3b8'], lit: 1.7, size: 0.1, life: 5, sea: 1 }); if (Math.random() < dt * 5) WORLD.burst(c.x, wave(c.x, 0.4, t) + 0.05, 0.9, { n: 1, v: 0.15, up: 0.5, g: 1, spread: 1.6, c: ['#ffd24f', '#fff3b8'], lit: 1.8, size: 0.09, life: 0.9 }); }
+    }
+  }
+
+  // ---- input ---------------------------------------------------------------
+  const busy = () => G.mode !== 'play' || UI.open();
+  function press(k) {
+    if (k === 'Escape') return UI.escape(); if (G.mode !== 'play') return;
+    if (k === 'KeyB' || k === 'Tab') return UI.toggle('bag'); if (k === 'KeyJ') return UI.toggle('dex'); if (k === 'KeyQ') return UI.toggle('quests'); if (k === 'KeyC') return UI.toggle('look'); if (k === 'KeyL') return UI.toggle('level'); if (k === 'KeyI') return UI.toggle('gear'); if (k === 'KeyO') return UI.toggle('online'); if (/^Digit[1-5]$/.test(k)) return NET.say(+k[5] - 1); if (busy()) return;
+    if (k === 'KeyE') return use(); if (k === 'KeyF') return act(); if (k === 'Space') { if (F.st === 'bite' || F.st === 'reel' || F.st === 'show') return act(); jump(); }
+  }
+  function release(k) { G.hold = false; if (F.st === 'charge' && k !== 'Space') throwLine(); }
+  G.touch = (k, on) => { key[k] = on; if (on) press(k); else if (k === 'KeyF') release(k); };
+  G.act = act;
+  function act() { // the one fishing button
+    if (busy()) return; G.hold = true; AUDIO.wake();
+    if (F.st === 'none') {
+      if (p.on === 'swim') return say('You cannot fish while swimming.'); if (p.on === 'foot' && !p.ground) return;
+      if (S.bag.length >= cap()) { snd('no'); return say('Your storage is full. Sell fish at the market, or let one go from your bag (B).', 'bad'); }
+      const near = p.on === 'boat' || ground(p.x + 12 * p.dir) < -1.4; if (!near) return; F.st = 'charge'; F.pow = 0; F.t = 0;
+    } else if (F.st === 'wait') { if (F.t > 0.4) { if (F.c) flee(); F.st = 'none'; snd('reel'); } }
+    else if (F.st === 'bite') { F.q = TW.newReel(F.c, rod()); F.st = 'reel'; F.t = 0; snd('hook'); if (TW.fish[F.c.id].r === 5) { UI.banner('Something ancient took the hook'); snd('myth'); } shake = 0.25; WORLD.splash(F.x, 0.8); }
+    else if (F.st === 'show' && F.t > 0.9) endShow();
+  }
+  function jump() { if (p.on === 'foot' && p.ground && F.st === 'none') { p.vy = 7.2; p.ground = false; snd('jump'); } else if (p.on === 'boat' && F.st === 'none') { p.on = 'foot'; p.ground = false; p.vy = 6.2; const gap = M_LEN() / 2 + 1 - (p.x - B.x) * p.dir; p.vx = B.v * 0.3 + p.dir * Math.max(3.6, gap / 0.72); p.y += 0.3; p.off = 1.5; /* always clears the hull */ snd('jump'); } }
+
+  // ---- things to use -------------------------------------------------------
+  function findPrompt() {
+    if (F.st !== 'none') return null;
+    if (p.on === 'boat') return Math.abs(B.x - moor()) < 3 ? { t: 'Step onto the dock', f: leave } : null;
+    if (p.on === 'swim') { const c = chests.find(c => !c.wait && !c.open && Math.abs(c.x - p.x) < 1.7 && Math.abs(c.y - p.y) < 1.6); if (c) return { t: c.wreck ? 'Open the captain\'s chest' : 'Open the chest', f: () => openChest(c) }; }
+    if (B && p.on === 'swim' && Math.abs(p.x - B.x) < M_LEN() / 2 + 1.3 && p.y > -2.6) return { t: 'Climb aboard', f: board };
+    if (p.on === 'swim') return p.x < DOCK.x1 + 2 && p.x > DOCK.x0 + 4 && p.y > -2.6 ? { t: 'Climb onto the dock', f: () => { p.on = 'foot'; p.x = Math.min(p.x, DOCK.x1 - 0.5); p.y = DOCK.y; p.vy = 0; snd('climb'); } } : null;
+    if (B && p.x > DOCK.x1 - 3 && p.y > 0.5) return B.x - DOCK.x1 < 9 ? { t: 'Board the ' + B.d.name, f: board } : null;
+    let best = null, bd = 1.75; for (const s of SPOTS) { const d = Math.abs(s.x + (s.npc && !s.quest ? 0.6 : 0) - p.x); if (d < bd) { bd = d; best = s; } }
+    if (!best) return null; if (best.quest) return { t: 'Talk to ' + TW.NPCS[best.id].name, f: () => UI.talk(best.id) };
+    return { t: best.label, f: () => UI.show(best.id) };
+  }
+  function use() { if (F.st === 'show') return act(); const q = findPrompt(); if (q) q.f(); } G.use = use;
+  function board() { p.on = 'boat'; p.vx = p.vy = 0; p.air = airMax(); snd('climb'); tip('sail', 'A and D sail the boat. Hold the mouse button to cast. Space dives in.'); }
+  function leave() { p.on = 'foot'; p.x = DOCK.x1 - 0.7; p.y = DOCK.y; p.vy = 0; p.dir = -1; snd('climb'); G.save(); }
+  function tip(id, text) { if (!S.tips[id]) { S.tips[id] = 1; UI.hint(text); } } G.tip = tip;
+  G.home = (msg) => { UI.fade(() => { if (F.c) F.c = null; gone = null; UI.caught(null); F.st = 'none'; p.lon = null; p.gx = p.gy = 0; p.on = 'foot'; p.x = 20; p.y = DOCK.y; p.vx = p.vy = 0; p.air = airMax(); if (B) { B.x = moor(); B.v = 0; } cam.x = 20; cam.y = 3; if (msg) say(msg); G.save(); }); };
+  G.rest = h => NET.on() ? say('Time is shared while you play online, so you cannot skip ahead.', 'bad') : UI.fade(() => { const next = h <= S.hour; S.hour = h; if (next) newDay(); if (G.evt) { G.evt = null; } say(h < 12 ? 'You wake up to the sunrise.' : 'You nap until nightfall.'); G.save(); });
+
+  // ---- time and events -----------------------------------------------------
+  function newDay() { S.day++; S.board = TW.boardFor(S.maxB); S.stock = TW.stockFor(S.maxB, S.gear); S.plan = []; const a = Math.random(), b = Math.random(); // one event by day and one by night, at most
+    if (S.day === 2 || (S.day > 3 && a < 0.3)) S.plan.push({ id: 'storm', at: 9 + Math.random() * 5 }); else if (S.day === 3 || a < 0.55) S.plan.push({ id: 'fog', at: 6.1 + Math.random() * 1.2 });
+    if (S.day === 3 || (S.day > 3 && b < 0.25)) S.plan.push({ id: 'red', at: 20.6 }); else if (S.day > 3 && b < 0.5) S.plan.push({ id: 'stars', at: 20.6 }); say('Day ' + S.day + '. New orders are on the board.'); }
+  function startEvent(id) { G.evt = { id, left: TW.EVENTS[id].hours }; UI.event(id); snd({ storm: 'thunder', fog: 'fog', red: 'red' }[id] || 'stars'); } G.startEvent = startEvent;
+  function clock(dt) {
+    const dh = dt * 24 / DAYSEC; S.time += dt; S.hour += dh; if (S.hour >= 24) { S.hour -= 24; } if (S.hour >= 5.2 && S.hour - dh < 5.2) newDay();
+    NET.sky(); if (!G.evt) { const e = !NET.following() && S.plan.find(e => S.hour > e.at && S.hour < e.at + 2); if (e) { S.plan = S.plan.filter(o => o !== e); startEvent(e.id); } }
+    else if ((G.evt.left -= dh) <= 0) { say(TW.EVENTS[G.evt.id].name + ' has passed.'); G.evt = null; }
+    S.evt = G.evt; WORLD.hour = S.hour; const k = 1 - Math.exp(-dt * 0.7); WORLD.storm = lerp(WORLD.storm, G.evt && G.evt.id === 'storm' ? 1 : 0, k); WORLD.stars = lerp(WORLD.stars, G.evt && G.evt.id === 'stars' ? 1 : 0, k); for (const id of ['fog', 'red']) WORLD[id] = lerp(WORLD[id], G.evt && G.evt.id === id ? 1 : 0, k); if (WORLD.storm < 0.002) WORLD.storm = 0;
+    WORLD.flash = Math.max(0, WORLD.flash - dt * 2.6); if (WORLD.storm > 0.7 && Math.random() < dt * 0.11) { WORLD.flash = 0.85; setTimeout(() => snd('thunder'), 500); }
+    S.hatch.forEach((h, i) => { if (h && !h.told && S.time >= h.at) { h.told = 1; say('An egg has hatched at the Hatchery!', 'good'); snd('egg'); } });
+  }
+
+  // ---- walking, swimming, sailing ------------------------------------------
+  const left = () => key.KeyA || key.ArrowLeft, right = () => key.KeyD || key.ArrowRight, up = () => key.KeyW || key.ArrowUp, down = () => key.KeyS || key.ArrowDown;
+  function floorAt(x, y) { const g = ground(x); return x > DOCK.x0 && x < DOCK.x1 && y > DOCK.y - 0.45 ? Math.max(g, DOCK.y) : g; }
+  function move(dt) {
+    const lock = busy() || F.st !== 'none', ax = lock ? 0 : (right() ? 1 : 0) - (left() ? 1 : 0), t = WORLD.t || 0;
+    if (ax) p.dir = ax; p.off = Math.max(0, (p.off || 0) - dt);
+    if (B) { // the boat always rides the waves
+      const d = B.d, want = p.on === 'boat' ? ax * d.speed : 0; B.v += clamp(want - B.v, -d.speed * (ax ? 0.9 : 0.75) * dt, d.speed * (ax ? 0.9 : 0.75) * dt); if (ax) B.dir = ax; B.x += B.v * dt;
+      const lim = TW.BIOMES[d.biome].x1 - 4, lo = moor(); if (B.x > lim) { B.x = lim; B.v = Math.min(0, B.v); if (p.on === 'boat' && ax > 0 && now() > (B.told || 0)) { B.told = now() + 5; say(d.biome < 4 ? `The sea past here is too rough for the ${d.name}. A bigger boat could make it.` : 'Only fog past here. For now.'); } } if (B.x < lo) { B.x = lo; B.v = Math.max(0, B.v); }
+      B.yaw = lerp(B.yaw, B.dir > 0 ? 0 : Math.PI, 1 - Math.exp(-dt * 4)); const L = B.info.len * 0.36, a = wave(B.x - L, 0, t), b = wave(B.x + L, 0, t); B.y = (a + b) / 2 + (S.boat ? 0.1 : 0.06); B.tilt = Math.atan2(b - a, L * 2) + B.v / d.speed * 0.05 + Math.sin(t * 1.3) * 0.012;
+      boatM.position.set(B.x, B.y, 0); boatM.rotation.set(0, 0, 0); boatM.rotation.order = 'ZYX'; boatM.rotation.z = B.tilt; boatM.rotation.y = B.yaw;
+      if (boatM.oars) { const row = p.on === 'boat' && Math.abs(B.v) > 0.5; p.row = (p.row || 0) + (row ? dt * 5.5 : 0); boatM.oars.forEach((o, i) => { o.rotation.y = Math.sin(p.row) * 0.5 * (i ? -1 : 1); o.rotation.x = (i ? 1 : -1) * Math.cos(p.row) * 0.22; }); }
+      const sp = Math.abs(B.v); if (sp > 1.5 && Math.random() < dt * sp * 2.2) { const s = Math.sign(B.v); WORLD.burst(B.x + s * B.info.len * 0.45, B.y, 0.9, { n: 2, v: 0.8, up: 1 + sp * 0.06, vx: -s * 1.2, c: ['#ffffff', '#bfeef0'], size: 0.12, life: 0.6 }); WORLD.burst(B.x - s * B.info.len * 0.5, B.y, 0.8, { n: 1, v: 0.5, up: 0.6, vx: -s * 2, c: ['#ffffff', '#d7f6f6'], size: 0.14, life: 0.8 }); }
+      if (B.info.smoke && p.on === 'boat' && Math.random() < dt * (3 + sp * 0.6)) WORLD.burst(B.x + B.info.smoke[0] * Math.cos(B.yaw), B.y + 2.8, -0.4, { n: 1, v: 0.2, up: 0.7, vx: -B.v * 0.15, g: -0.5, c: ['#d8d4da', '#b9b4be'], size: 0.24, life: 1.6 });
+      const bi = TW.biomeAt(B.x); if (p.on === 'boat' && bi !== G.biome) enter(bi);
+    }
+    if (p.on === 'boat') { p.x = B.x + B.info.stand * Math.cos(B.yaw); p.y = B.y + B.info.deck; p.vx = B.v; p.air = airMax(); return; }
+    const surf = wave(p.x, 0, t), gr = ground(p.x);
+    if (B && p.on === 'foot' && p.x < DOCK.x1 && B.x - moor() > 24 && Math.abs(B.x - cam.x) > WORLD.halfW() * cam.zoom + 8) { B.x = moor(); B.v = 0; say('Bo towed your boat back to the dock.'); } // so nobody is stranded on the island
+    if (p.on === 'swim') {
+      const ay = lock ? 0 : (up() || key.Space ? 1 : 0) - (down() ? 1 : 0), top = surf - 1.28, atTop = p.y > top - 0.12;
+      p.vx = lerp(p.vx, ax * 4.6 * swimK(), 1 - Math.exp(-dt * 4)); let vy = ay * 4.4 * swimK(); if (!ay) vy = 0.55; p.vy = lerp(p.vy, vy, 1 - Math.exp(-dt * 4)); const ox = p.x; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.y > top) { if (p.vy > 2.5 && key.Space) WORLD.splash(p.x, 0.4); p.y = top; p.vy = Math.min(0, p.vy); } const g = ground(p.x); if (p.y < g) { p.y = g; p.vy = Math.max(0, p.vy); }
+      p.under = p.y < surf - 1.9; p.air = p.under ? p.air - dt : Math.min(airMax(), p.air + dt * 12); if (p.under && Math.random() < dt * 2.5) WORLD.burst(p.x + p.dir * 0.8, p.y + 1, 0.4, { n: 1, v: 0.1, up: 0.8, g: -1.5, c: ['#d7f6ff'], size: 0.1, life: 2.5, sea: 1 });
+      if (p.air <= 0) { p.air = airMax(); return G.home('You ran out of air. Captain Bo fished you out.'); }
+      if (g > -1.15) { p.on = 'foot'; p.y = Math.max(p.y, g); p.vy = 0; }
+      const lim = Math.max(60, B ? B.x + 45 : 60); if (p.x > lim && p.vx > 0) { p.x = Math.max(lim, ox); p.vx = 0; if (now() > (p.told || 0)) { p.told = now() + 5; say('The current is too strong to swim further.'); } } // never moves you, only stops you
+      for (const e of eggs) if (!e.wait && Math.abs(e.x - p.x) < 1.1 && Math.abs(e.y + 0.3 - p.y - 0.5) < 1.3) { if (S.eggs.length >= 4) { if (now() > (p.told || 0)) { p.told = now() + 4; say('You can only carry four clutches of eggs.'); } continue; } S.eggs.push(e.b); e.wait = 100 + Math.random() * 80; e.m.visible = false; snd('egg'); WORLD.burst(e.x, e.y + 0.4, 0.4, { n: 14, v: 1.2, g: -0.6, c: TW.BIOMES[e.b].egg, lit: 1.3, life: 1.2 }); say(`You found ${TW.BIOMES[e.b].name} eggs! Take them to Nell at the Hatchery.`, 'good'); quest('eggs'); gain(15 + e.b * 8); G.save(); }
+      return;
+    }
+    const wet = gr < -0.2 && p.y < surf - 0.3, sp = (wet ? 3 : 5.6) * (key.ShiftLeft ? 1.35 : 1);
+    p.vx = p.off ? p.vx : p.ground || ax ? lerp(p.vx, ax * sp, 1 - Math.exp(-dt * (p.ground ? 14 : 5))) : p.vx; p.x = Math.max(-78.2, p.x + p.vx * dt); if (p.ground && p.y > DOCK.y - 0.1 && p.x > DOCK.x1 - 0.35 && p.x < DOCK.x1 + 1) { p.x = DOCK.x1 - 0.35; p.vx = 0; tip('edge', B ? 'Press E to board your boat, or jump to swim.' : 'Hold the mouse button to cast from here. Jump if you want to swim.'); } p.vy -= 19 * dt; const oy = p.y; p.y += p.vy * dt;
+    const fl = floorAt(p.x, Math.max(oy, p.y)); if (p.y <= fl || (p.ground && p.y - fl < 0.35 && p.vy <= 0)) { if (!p.ground && p.vy < -5) { snd('step'); WORLD.burst(p.x, fl + 0.05, 0.3, { n: 5, v: 1, c: ['#d9c9a0', '#c0b088'], size: 0.08, life: 0.4 }); } p.y = fl; p.vy = 0; p.ground = true; } else p.ground = false;
+    if (B && !p.off && p.vy <= 0 && Math.abs(p.x - B.x) < M_LEN() * 0.42 && p.y < B.y + 0.5 && p.y > B.y - 0.8 && !p.ground) return board();
+    if (gr < -1.35 && p.y < surf - 1.1) { p.on = 'swim'; p.off = 0; p.vx = clamp(p.vx, -5, 5); WORLD.splash(p.x, 1.6); snd('splash'); p.vy *= 0.4; tip('swim', 'W and S swim up and down. Watch your air, and look for glowing eggs on the sea floor.'); }
+  }
+  function enter(bi) { const first = G.biome === undefined; G.biome = bi; if (!first || bi) UI.banner(TW.BIOMES[bi].name); if (bi > S.maxB) { S.maxB = bi; } if (bi) tip('chest', 'Gold glints on the water mean treasure below. Dive with Space and press E to open it.'); }
+
+  // ---- fishing -------------------------------------------------------------
+  let shake = 0;
+  function tipPos() { rodM.updateMatrixWorld(true); return rodM.tip.getWorldPosition(tmp).clone(); }
+  function throwLine() { F.perfect = F.pow > 0.86 && F.pow < 0.985; const a = tipPos(); { const b = TW.biomeAt(p.x + p.dir * 8), top = TW.topFor(S.rod, b); if (top < 4) tip('top' + S.rod + '-' + b, `The ${TW.RODS[S.rod].name} lands nothing above ${TW.RARITY[top].name} here. Ravi sells better rods.`); } F.st = 'fly'; F.t = 0; F.from = a; F.x = p.x + p.dir * (3 + F.pow * 9); F.z = 1.2; F.dur = 0.5 + F.pow * 0.35; snd('cast'); if (F.perfect) { UI.pop('Perfect cast', p.x, p.y + 2.6); } }
+  const depthAt = x => Math.max(1, -ground(x));
+  function fish(dt) {
+    F.t += dt; const t = WORLD.t || 0, d = rod();
+    if (p.on === 'boat' && F.st !== 'none' && F.st !== 'charge' && F.st !== 'show') { B.v = 0; }
+    if (F.st === 'charge') { F.pow = 0.5 - 0.5 * Math.cos(F.t * 2.6); return; }
+    if (F.st === 'fly') {
+      const k = Math.min(1, F.t / F.dur), y = wave(F.x, F.z, t); F.bx = lerp(F.from.x, F.x, k); F.by = lerp(F.from.y, y, k) + Math.sin(k * Math.PI) * 1.8; F.hx = F.bx; F.hy = F.by - 0.2;
+      if (k >= 1) { if (ground(F.x) > -1.3) { F.st = 'none'; snd('no'); return say('That landed on the shore. Cast towards the water.'); } F.st = 'wait'; F.t = 0; F.hy = -0.3; F.max = Math.min(d.line, depthAt(F.x) - 0.5); F.want = Math.min(F.max, depthAt(F.x) * 0.5); F.bite = TW.biteTime(d, env(), F.perfect); F.c = null; WORLD.splash(F.x, 0.5); snd('plop'); tip('wait', 'W and S move your hook. Rarer fish often live deeper. Click when you see the !'); }
+      return;
+    }
+    const wy = wave(F.x, F.z, t);
+    if (F.st === 'wait') {
+      const v = busy() ? 0 : (down() ? 1 : 0) - (up() ? 1 : 0); F.want = clamp(F.want + v * 5 * dt, 0.6, F.max); const dy = -F.want - F.hy; F.hy += clamp(dy, -5.5 * dt, 4.5 * dt); F.hx = F.x + Math.sin(t * 0.8) * 0.12; F.bx = F.x; F.by = wy;
+      if (!F.c) { if (Math.abs(dy) < 1.5) F.bite -= dt; if (F.bite <= 0.9) { const bi = TW.biomeAt(F.x); F.c = TW.rollFish(bi, env(), clamp(-F.hy / depthAt(F.x)), d.luck * (F.perfect ? 1.1 : 1) * (G.setDone(bi) ? 1 + TW.SETLUCK : 1), TW.topFor(S.rod, bi)); if (!F.c) { F.bite = 3; return; } const f = TW.fish[F.c.id]; hero.setFish(f, F.c.mut); F.len = M.fishLen(f, F.c.ratio); comeIn(f); } }
+      else { // the fish comes to look at the bait
+        F.ap = Math.min(1, F.ap + dt / F.trip); const k = 1 - Math.pow(1 - F.ap, 1.6), ex = F.hx + F.side * (F.len / 2 + 0.1); F.fx = lerp(F.ax, ex, k); F.fy = Math.max(lerp(F.ay, F.hy, smooth(0.25, 1, k)) + Math.sin(t * 2) * 0.08 * k, Math.min(F.hy, ground(F.fx) + 0.3 + F.len * 0.2)); F.fz = lerp(F.az, 0.4, smooth(0.3, 1, k)); F.grow = lerp(F.l0, F.len, k); F.fd = -F.side; if (F.ap >= 1) { F.st = 'bite'; F.t = 0; snd('bite'); UI.pop('!', F.x, 1.6, 'bite'); }
+      }
+    } else if (F.st === 'bite') {
+      F.by = wy - 0.22 - Math.abs(Math.sin(F.t * 16)) * 0.14; F.bx = F.x; F.fx = F.hx + F.side * (F.len / 2 + Math.sin(F.t * 20) * 0.05); F.hy += Math.sin(F.t * 20) * 0.01; if (Math.random() < dt * 14) WORLD.splash(F.x, 0.2);
+      if (F.t > 1.5) { F.st = 'wait'; F.t = 0; flee(); F.bite = TW.biteTime(d, env(), false); say('It got away. Click as soon as the ! shows.'); }
+    } else if (F.st === 'reel') {
+      const q = F.q; TW.stepReel(q, (G.hold || key.Space || key.KeyF) && !UI.open(), dt); const k = smooth(0, 1, q.prog); const tx = p.x + p.dir * 2.6; const ox = lerp(F.x, tx, k * 0.75) + (q.fish - 0.5) * 3.4, oy = lerp(F.hy0 === undefined ? (F.hy0 = F.hy) : F.hy0, -0.75, k) + Math.sin(F.t * 3) * 0.2; const vx = ox - (F.fx || ox);
+      F.fz = 0.4; F.grow = F.len; if (Math.abs(vx) > 0.07) F.fd = Math.sign(vx); F.fx = lerp(F.fx, ox, 1 - Math.exp(-dt * 6)); F.fy = Math.max(lerp(F.fy, oy, 1 - Math.exp(-dt * 6)), Math.min(-0.6, ground(F.fx) + 0.25 + F.len * 0.2)); F.hx = F.fx + F.fd * F.len * 0.45; F.hy = F.fy; F.bx = F.x; F.by = wy - 0.15; if (q.inside) { if (Math.random() < dt * 16) snd('tick'); } if (q.prog > 0.7 && Math.random() < dt * 9) WORLD.splash(F.fx, 0.5); if (Math.random() < dt * 3) WORLD.burst(F.fx, F.fy, 0.3, { n: 1, up: 0.6, v: 0.2, g: -1.2, c: ['#d7f6ff'], size: 0.1, life: 2, sea: 1 });
+      if (q.done < 0) { F.st = 'none'; flee(); snd('snap'); say('The fish shook the hook.', 'bad'); } else if (q.done > 0) land();
+    } else if (F.st === 'show') { if (F.t > 5 || (F.t > 1 && (left() || right()))) endShow(); }
+  }
+  function comeIn(f) {
+    gone = null; F.ap = 0; const hw = WORLD.halfW() * cam.zoom, seen = shoals.filter(s => s.f === f).flatMap(s => s.mates.map(m => ({ s, m }))).filter(o => Math.abs(o.m.x - cam.x) < hw + 2 && Math.abs(o.m.x - F.hx) > F.len).sort((a, b) => Math.abs(a.m.x - F.hx) - Math.abs(b.m.x - F.hx))[0];
+    if (seen) { const m = seen.m; F.ax = m.x; F.ay = m.y; F.az = m.m.position.z; F.l0 = m.len; F.side = m.x > F.hx ? 1 : -1; p.fy = m.yaw; m.live = false; m.m.visible = false; seen.s.mates = seen.s.mates.filter(o => o !== m); if (!seen.s.mates.length) shoals.splice(shoals.indexOf(seen.s), 1); else if (!m.back) { const d = Math.min(...seen.s.mates.map(o => o.back)); for (const o of seen.s.mates) o.back -= d; const a = seen.s.mates.find(o => !o.back); seen.s.x = a.x; seen.s.y = a.y; } }
+    else { // from past the edge of the view, on the side with open water
+      const edge = s => cam.x + s * (hw + F.len + 1.5), high = s => { let g = -99; for (let i = 0; i <= 8; i++) g = Math.max(g, ground(lerp(F.hx, edge(s), i / 8))); return g; }, a = high(1), b = high(-1); F.side = b > -2.2 ? 1 : a > -2.2 ? -1 : Math.random() > 0.5 ? 1 : -1; F.ax = edge(F.side); F.ay = clamp(F.hy - 0.8, ground(F.ax) + 0.4 + F.len * 0.25, -0.7); F.az = 0.4; F.l0 = F.len; p.fy = F.side > 0 ? Math.PI : 0;
+    }
+    F.trip = clamp(Math.abs(F.ax - F.hx) / 6, 0.9, 4.2); F.fx = F.ax; F.fy = F.ay; F.fz = F.az; F.grow = F.l0; hero.visible = true;
+  }
+  let gone = null; function flee() { gone = { x: F.fx, y: F.fy, z: F.fz === undefined ? 0.4 : F.fz, d: F.side || 1, t: 0 }; F.c = null; F.hy0 = undefined; }
+  function land() {
+    const c = F.c, f = TW.fish[c.id]; if (F.q.perfect) c.perfect = 1; F.hy0 = undefined; F.st = 'show'; F.t = 0; F.sx = F.fx; F.sy = F.fy; WORLD.splash(F.fx, 1.2 + F.len * 0.4); snd('splash'); snd(f.r === 5 ? 'myth' : f.r >= 3 || c.mut ? 'big' : 'catch');
+    const e = S.dex[c.id], isNew = !e, was = e ? e.best : 0; S.dex[c.id] = { n: (e ? e.n : 0) + 1, best: Math.max(was, c.kg), m: [...new Set([...(e ? e.m : []), ...(c.mut ? [c.mut] : [])])] }; S.bag.push(c); S.caught++; F.info = { isNew, record: !isNew && c.kg > was, xp: TW.xpFor(c, isNew) }; gain(F.info.xp); F.info.xp = Math.round(F.info.xp * xpK());
+    UI.caught(c, F.info); quest('catch', c); G.save(); if (S.bag.length === cap()) setTimeout(() => say('Your storage is full. Time to visit the market.'), 1500); if (S.caught === 1) tip('sell', 'Sela buys fish at the market, left along the island.');
+  }
+  function endShow() { F.st = 'none'; F.c = null; hero.visible = false; UI.caught(null); }
+
+  // ---- quests --------------------------------------------------------------
+  const qs = id => S.quests[id] || (S.quests[id] = { i: 0, n: 0, on: 0 });
+  G.quest = id => { const q = qs(id), d = TW.NPCS[id].quests[q.i]; if (!d) return null; let have = 0, need = 1; if (d.give) { need = d.give.n; have = S.bag.filter(c => !c.keep && (!d.give.id || c.id === d.give.id)).length; } else if (d.catch) { need = d.n; have = q.n; } else if (d.species) { need = d.species; have = Object.keys(S.dex).length; } else if (d.eggs) { need = d.eggs; have = q.n; } return { d, q, have: Math.min(have, need), need, ready: q.on && have >= need }; };
+  G.accept = id => { qs(id).on = 1; snd('click'); G.save(); };
+  function quest(kind, c) { for (const id in TW.NPCS) { const q = G.quest(id); if (!q || !q.q.on) continue; const was = q.ready; if (kind === 'catch' && q.d.catch && TW.matches(c, q.d.catch, env())) q.q.n++; if (kind === 'eggs' && q.d.eggs) q.q.n++; if (!was && G.quest(id).ready) { if (!q.d.give) { say(`Quest ready: return to ${TW.NPCS[id].name}.`, 'good'); snd('quest'); } } } }
+  function give(id, n) { const list = S.bag.filter(c => !c.keep && (!id || c.id === id)).sort((a, b) => TW.valueOf(a) - TW.valueOf(b)).slice(0, n); S.bag = S.bag.filter(c => !list.includes(c)); }
+  G.finish = id => { const q = G.quest(id); if (!q || !q.ready) return; if (q.d.give) give(q.d.give.id, q.d.give.n); pay(q.d.pay); gain(40 + q.q.i * 35); q.q.i++; q.q.n = 0; q.q.on = 0; snd('quest'); G.save(); };
+  G.order = i => { const o = S.board[i]; if (!o || o.done || S.bag.filter(c => !c.keep && c.id === o.id).length < o.n) return; give(o.id, o.n); o.done = true; pay(o.pay); gain(25 + TW.fish[o.id].b * 12); G.save(); };
+  function pay(n) { S.coins += n; S.earned += n; snd('coin'); UI.coins(n); }
+
+  // ---- shops ---------------------------------------------------------------
+  G.sell = list => { const set = list.filter(c => !c.keep); if (!set.length) return; const n = set.reduce((a, c) => a + G.value(c), 0); S.bag = S.bag.filter(c => !set.includes(c)); pay(n); G.save(); return n; };
+  G.buy = (kind, i) => {
+    const it = { rod: TW.RODS, boat: TW.BOATS, store: TW.STORAGE }[kind][i]; if (S.coins < it.cost) { snd('no'); return false; } S.coins -= it.cost; snd('buy');
+    if (kind === 'rod') { S.rods.push(i); S.rod = i; setRod(); } if (kind === 'store') S.store = i; if (kind === 'boat') { S.boats.push(i); S.boat = i; setBoat(); say(`The ${it.name} is tied up at the end of the dock.`, 'good'); } G.save(); return true;
+  };
+  G.equip = (kind, i) => { if (kind === 'rod') { S.rod = i; setRod(); } else { S.boat = i; setBoat(); } snd('click'); G.save(); };
+  G.incubate = i => { if (S.hatch[i] || !S.eggs.length) return; const b = S.eggs.shift(); S.hatch[i] = { b, at: S.time + TW.BIOMES[b].hatch }; snd('egg'); G.save(); };
+  G.collect = i => { const h = S.hatch[i]; if (!h || S.time < h.at) return null; if (S.bag.length >= cap()) { say('Make room in your storage first.', 'bad'); snd('no'); return null; } const c = TW.hatch(h.b, env()); S.hatch[i] = null; S.bag.push(c); const e = S.dex[c.id]; S.dex[c.id] = { n: (e ? e.n : 0) + 1, best: Math.max(e ? e.best : 0, c.kg), m: [...new Set([...(e ? e.m : []), ...(c.mut ? [c.mut] : [])])] }; snd(c.mut ? 'big' : 'catch'); gain(Math.round(TW.xpFor(c, !e) / 2)); G.save(); return c; };
+
+  // ---- how it all looks ----------------------------------------------------
+  function animate(dt, t) {
+    const k = 1 - Math.exp(-dt * 13); let q = {}, rodA = 1.15, bend = 0, showRod = true; const sp = Math.abs(p.vx);
+    p.yaw = lerp(p.yaw, p.dir * 1.12, 1 - Math.exp(-dt * 12)); let rx = 0, yaw = p.yaw;
+    if (p.on === 'swim') {
+      showRod = false; const moving = sp > 0.8 || Math.abs(p.vy) > 1.2; p.stride += dt * (3.5 + sp * 1.1); const s = p.stride;
+      if (p.under || (moving && sp < 0.8)) { const pitch = clamp(Math.atan2(p.vy, Math.max(1.4, sp)), -1.2, 1.2), a = 0.5 + 0.5 * Math.sin(s * 0.75); q = { lean: moving ? 1.45 - pitch * 0.9 : 0.7, bob: 0.1, head: moving ? -0.6 : -0.2, aL: [2.7 - a * 1.9, 0.2 + a * 1.1, 0.4 * a], aR: [2.7 - a * 1.9, 0.2 + a * 1.1, 0.4 * a], lL: [Math.sin(s * 2) * 0.42, 0.25], lR: [-Math.sin(s * 2) * 0.42, 0.25] }; }
+      else if (moving) { q = { snap: 1, lean: 1.38, bob: 0.42, head: -0.75, aL: [(-s * 1.15) % 6.283, 0.1, 0.15], aR: [(-s * 1.15 + 3.14) % 6.283, 0.1, 0.15], lL: [Math.sin(s * 2.3) * 0.36, 0.15], lR: [-Math.sin(s * 2.3) * 0.36, 0.15] }; if (Math.random() < dt * 9) WORLD.splash(p.x + p.dir * (Math.random() > 0.5 ? 0.9 : -0.9), 0.22); }
+      else { const a = Math.sin(t * 3.2); q = { lean: 0.12, bob: a * 0.05, aL: [0.5, 1.15 + a * 0.3, 0.3], aR: [0.5, 1.15 + a * 0.3, 0.3], lL: [Math.sin(t * 4) * 0.35, 0.4], lR: [-Math.sin(t * 4) * 0.35, 0.4] }; }
+    } else if (p.on === 'boat' && Math.abs(B.v) > 0.4 && F.st === 'none') { showRod = false; if (boatM.oars) { const a = Math.sin(p.row); q = { lean: a * 0.22, bob: -0.36, aL: [1.1 + a * 0.35, 0.15, 0.5 - a * 0.4], aR: [1.1 + a * 0.35, 0.15, 0.5 - a * 0.4], lL: [1.45, 0.5], lR: [1.45, 0.5] }; } else q = { lean: 0.08, aL: [1.15 + Math.sin(t * 2) * 0.06, 0.1, 0.2], aR: [1.15 - Math.sin(t * 2) * 0.06, 0.1, 0.2], lL: [0.08, 0], lR: [-0.08, 0] }; }
+    else if (p.on === 'foot' && !p.ground) q = { lean: 0.1, aL: [0.4, 1.1, 0.3], aR: [0.4, 0.9, 0.3], lL: [0.7, 0.9], lR: [-0.2, 0.6] };
+    else if (p.on === 'foot' && sp > 0.5 && F.st === 'none') { p.stride += dt * sp * 1.75; const s = Math.sin(p.stride), c = Math.cos(p.stride); q = { lean: 0.06 + sp * 0.012, bob: Math.abs(c) * 0.06, aL: [-s * 0.75, 0.06, 0.35], aR: [0.75, 0.1, 0.9], lL: [s * 0.72, Math.max(0, -c) * 0.85], lR: [-s * 0.72, Math.max(0, c) * 0.85] }; const st = Math.floor(p.stride / Math.PI); if (st !== p.step) { p.step = st; snd('step'); } rodA = 1.0; }
+    else { const b = Math.sin(t * 2.1); q = { bob: b * 0.012, head: Math.sin(t * 0.7) * 0.07, aL: [b * 0.04, 0.07, 0.12], aR: [0.85, 0.08, 0.75] }; }
+    if (F.st === 'charge') { const w = clamp(F.t * 3); q = { lean: -0.16 * w, aR: [lerp(0.9, 2.75, w), 0.15, lerp(0.7, 0.9, w)], aL: [0.9, 0.1, 0.6], lL: [0.25, 0.1], lR: [-0.25, 0.1] }; rodA = lerp(1.1, 2.55 + F.pow * 0.25, w); bend = -0.15 * F.pow; }
+    if (F.st === 'fly') { const w = clamp(F.t / 0.14); q = { lean: 0.24, aR: [1.25, 0.05, 0.1], aL: [0.8, 0.1, 0.5], lL: [0.35, 0.15], lR: [-0.3, 0.1] }; rodA = lerp(2.6, 0.35, w); bend = (1 - w) * -0.9; }
+    if (F.st === 'wait') { const b = Math.sin(t * 1.6) * 0.03; q = { lean: 0.03, aR: [0.95 + b, 0.05, 0.6], aL: [0.85 + b, -0.15, 0.75], lL: [0.12, 0.05], lR: [-0.1, 0] }; rodA = 0.62 + b; bend = 0.12; }
+    if (F.st === 'bite') { const b = Math.sin(F.t * 22) * 0.08; q = { lean: 0.1 + b * 0.4, head: 0.15, aR: [1.1 + b, 0.05, 0.4], aL: [1 + b, -0.15, 0.55], lL: [0.3, 0.2], lR: [-0.25, 0] }; rodA = 0.5 - b; bend = 0.75 + b; }
+    if (F.st === 'reel') { const r = F.q.inside ? 13 : 3, a = p.crank = (p.crank || 0) + dt * r, pull = 0.5 + 0.5 * Math.sin(F.t * 2.2); q = { lean: -0.16 - pull * 0.14, aR: [1.15, 0.05, 0.7], aL: [0.95 + Math.sin(a) * 0.2, -0.2, 1.0 + Math.cos(a) * 0.3], lL: [0.42, 0.25], lR: [-0.2, 0.12], head: 0.1 }; rodA = 0.95 + pull * 0.2; bend = 1.15 + pull * 0.35 + Math.sin(F.t * 17) * 0.05; }
+    if (F.st === 'show') { showRod = false; yaw = p.dir * 0.35; const w = F.t > 0.45; q = w ? { lean: -0.08, head: -0.22, aL: [2.85, 0.28, 0.1], aR: [2.85, 0.28, 0.1], bob: Math.abs(Math.sin(F.t * 5)) * 0.05 * (F.t < 1.6 ? 1 : 0) } : { lean: -0.2, aL: [1.8, 0.2, 0.2], aR: [1.8, 0.2, 0.2] }; }
+    if (p.lon && p.lon !== p.on && Math.abs(p.x - p.lx) < 8 && Math.abs(p.y - p.ly) < 5) { p.gx = (p.gx || 0) + p.lx - p.x; p.gy = (p.gy || 0) + p.ly - p.y; } const gl = Math.exp(-dt * 9); p.gx = (p.gx || 0) * gl; p.gy = (p.gy || 0) * gl; p.lon = p.on; p.lx = p.x; p.ly = p.y;
+    M.applyPose(me, q, k); me.root.position.set(p.x + p.gx, p.y + p.gy, 0); me.root.rotation.set(0, yaw, p.on === 'boat' ? B.tilt * 0.5 : 0);
+    // the rod follows the hand
+    rodM.visible = showRod; me.root.updateMatrixWorld(true); me.hand.getWorldPosition(tmp); rodM.position.copy(tmp); rodM.rotation.set(0, p.dir > 0 ? -0.12 : Math.PI + 0.12, 0); p.ra = lerp(p.ra === undefined ? rodA : p.ra, rodA, 1 - Math.exp(-dt * (F.st === 'fly' ? 40 : 14))); p.bend = lerp(p.bend || 0, bend, 1 - Math.exp(-dt * 12)); rodM.joints.forEach((j, i) => { j.rotation.z = i ? -p.bend * (0.1 + i * 0.1) : p.ra; });
+    // line, bobber and hook
+    const out = F.st === 'fly' || F.st === 'wait' || F.st === 'bite' || F.st === 'reel'; line.visible = out; bob.visible = out; lureGlow.visible = out && F.st !== 'reel';
+    if (out) {
+      const a = tipPos(), P = line.geometry.attributes.position, reel = F.st === 'reel', sag = reel ? 0.02 : F.st === 'fly' ? 0.3 : 0.75; bob.position.set(F.bx, F.by, F.z); bob.rotation.z = Math.sin(t * 2) * 0.12; const far = reel ? [F.hx, F.hy, 0.4] : [F.bx, F.by + 0.2, F.z];
+      for (let i = 0; i < 20; i++) { const u = i / 19; P.setXYZ(i, lerp(a.x, far[0], u), lerp(a.y, far[1], u) - Math.sin(u * Math.PI) * sag, lerp(a.z, far[2], u)); } for (let i = 20; i < 26; i++) { const u = (i - 19) / 6; P.setXYZ(i, lerp(far[0], F.hx, u), lerp(far[1], F.hy, u), lerp(far[2], 0.4, u)); } P.needsUpdate = true; lureGlow.position.set(F.hx, F.hy, 0.4); if (reel) bob.visible = false;
+    }
+    // the fish on the hook, then held up high
+    const showing = F.st === 'show';
+    if (showing || ((F.st === 'wait' || F.st === 'bite' || F.st === 'reel') && F.c)) {
+      hero.visible = true; hero.scale.setScalar(showing ? F.len : F.grow || F.len);
+      if (showing) { const u = clamp(F.t / 0.55), e = 1 - Math.pow(1 - u, 2), hy = p.y + 2.25 + Math.min(1.2, F.len * 0.16); hero.position.set(lerp(F.sx, p.x, e), lerp(F.sy, hy, e) + Math.sin(u * Math.PI) * 1.6, lerp(0.4, 0.35, e)); hero.rotation.set(0.12, (p.dir > 0 ? 0 : Math.PI) + (1 - u) * 5, u < 1 ? (1 - u) * 1.5 : Math.sin(F.t * 8) * 0.06 / (1 + F.t)); hero.wag(F.t * (F.t < 1.5 ? 22 : 7), 0.7); if (F.c.mut && Math.random() < dt * 16) WORLD.burst(p.x, hy, 0.6, { n: 1, v: 0.5, spread: F.len, sy: 0.6, g: 0.3, c: [TW.MUTS[F.c.mut].col, '#ffffff'], lit: 1.7, size: 0.09, life: 0.9 }); }
+      else { p.fy = lerp(p.fy === undefined ? 0 : p.fy, F.fd > 0 ? 0 : Math.PI, 1 - Math.exp(-dt * 9)); hero.position.set(F.fx, F.fy, F.fz); hero.rotation.set(0, p.fy, F.st === 'reel' ? clamp((F.fy < -1 ? 0.5 : 0.2), 0, 1) * (Math.cos(p.fy) > 0 ? 1 : 1) : 0); hero.wag(t * (F.st === 'reel' ? 24 : 9), F.st === 'reel' ? 1.1 : 0.7); if (F.c.mut && Math.random() < dt * 10) WORLD.burst(F.fx, F.fy, 0.6, { n: 1, v: 0.3, spread: F.len, sy: 0.4, g: -0.3, c: [TW.MUTS[F.c.mut].col], lit: 1.8, size: 0.09, life: 1 }); }
+    } else if (gone) { gone.t += dt; gone.x += gone.d * (3 + Math.min(9, gone.t * 14)) * dt; gone.y = Math.max(gone.y - dt * 0.8, Math.min(gone.y, ground(gone.x) + 0.4)); p.fy = lerp(p.fy || 0, gone.d > 0 ? 0 : Math.PI, 1 - Math.exp(-dt * 10)); hero.visible = true; hero.position.set(gone.x, gone.y, gone.z); hero.rotation.set(0, p.fy, 0); hero.wag(t * 26, 1); if (Math.abs(gone.x - cam.x) > WORLD.halfW() * cam.zoom + F.len || ground(gone.x) > -0.6 || gone.t > 5) gone = null; } else hero.visible = false;
+    // people on the island
+    for (const n of npcs) { const d = p.x - n.px, near = Math.abs(d) < 5; n.m.root.visible = Math.abs(n.px - cam.x) < 20; if (!n.m.root.visible) continue; n.yaw = lerp(n.yaw, near ? clamp(d * 0.5, -1, 1) : Math.sin(t * 0.25 + n.ph) * 0.5, 1 - Math.exp(-dt * 4)); n.m.root.rotation.y = n.yaw; const b = Math.sin(t * 2 + n.ph), w = near && Math.abs(d) > 2.4 && Math.sin(t * 0.8 + n.ph) > 0.1; M.applyPose(n.m, { bob: b * 0.014, head: b * 0.04, aR: w ? [2.7, 0.35 + Math.sin(t * 9) * 0.3, 0.2] : [0.05 * b, 0.08, 0.15], aL: n.id === 'juno' ? [0.9, -0.1, 0.8] : [-0.05 * b, 0.08, 0.15] }, k); }
+  }
+  // ---- fish that live in the view -------------------------------------------
+  // Fish travel in small shoals. Each shoal has its own patch of water, steers over the
+  // sea floor, and turns in a wide curve, so the sea never becomes one tangled crowd.
+  const shoals = G.shoals = []; let shoalT = 0, camV = 0, camWas = 0;
+  function freeShoal(s) { for (const m of s.mates) { m.live = false; m.m.visible = false; } shoals.splice(shoals.indexOf(s), 1); }
+  function newShoal(hw, inside) {
+    const free = swimmers.filter(m => !m.live); if (!free.length) return;
+    for (let go = 0; go < 8; go++) {
+      const side = camV > 2 ? 1 : camV < -2 ? -1 : Math.random() > 0.5 ? 1 : -1, x = inside ? cam.x + (Math.random() * 2 - 1) * hw : cam.x + side * (hw + 1.5 + Math.random() * 3), deep = -ground(x); if (deep < 2.4) continue;
+      const pool = TW.poolFor(TW.biomeAt(x), env(), Math.random(), 1).filter(o => o.f.r < 5 && !shoals.some(s => s.f === o.f)); if (!pool.length) continue;
+      let r = Math.random() * pool.reduce((a, o) => a + o.w, 0), f = pool[0].f; for (const o of pool) if ((r -= o.w) <= 0) { f = o.f; break; }
+      const len = M.fishLen(f, 1), crab = f.look === 'crab', low = deep - 0.5 - len * 0.3, y = crab ? -deep : -clamp(deep * lerp(f.lo, f.hi, Math.random()), 0.9 + len * 0.25, Math.max(0.95 + len * 0.25, low));
+      if (shoals.some(s => Math.abs(s.x - x) < 5 && Math.abs(s.y - y) < 1.5 + (s.len + len) * 0.3)) continue;
+      const drift = f.look === 'jelly' || f.look === 'horse' || crab, n = drift || f.r > 0 || f.kg > 3 ? 1 : Math.min(free.length, 2 + Math.floor(Math.random() * 3)), d = inside ? (Math.random() > 0.5 ? 1 : -1) : -side;
+      const s = { f, len, crab, x, y, d, vx: 0, vy: 0, ty: y, z: crab ? 0.5 : [0.2, -1.6, -3.2, -4.8][Math.floor(Math.random() * 4)], v: (drift ? 0.22 : 0.65 + Math.random() * 0.6), rush: 0, cool: 3, turn: 14 + Math.random() * 22, roam: 4, mates: free.slice(0, n) };
+      s.vx = d * s.v; s.mates.forEach((m, i) => { m.live = true; m.ratio = 0.8 + Math.random() * 0.4; m.m.setFish(f, ''); m.len = M.fishLen(f, m.ratio); m.m.scale.setScalar(m.len); m.back = i * (len * 0.95 + 0.25); m.oy = i ? (i % 2 ? 1 : -1) * (0.3 + len * 0.3) * Math.ceil(i / 2) : 0; m.x = x - d * m.back; m.y = y + m.oy; m.vx = s.vx; m.yaw = d > 0 ? 0 : Math.PI; m.ph = Math.random() * 9; m.m.visible = true; }); shoals.push(s); return;
+    }
+  }
+  function seaLife(dt, t) {
+    const hw = WORLD.halfW() * cam.zoom + 1; camV = lerp(camV, dt > 0 ? (cam.x - camWas) / dt : 0, 0.1); const jumped = Math.abs(cam.x - camWas) > 15; camWas = cam.x;
+    for (const s of [...shoals]) if (Math.abs(s.x - cam.x) > hw + 8) freeShoal(s);
+    const want = Math.min(7, 3 + Math.round(hw / 7)); const first = !seaLife.ran; seaLife.ran = 1; if (jumped || first) for (let i = 0; i < want - 1; i++) newShoal(hw, true);
+    if ((shoalT -= dt) < 0 && shoals.length < want) { shoalT = 1 + Math.random() * 2.5; newShoal(hw, false); }
+    for (const s of shoals) {
+      s.cool -= dt; s.turn -= dt; s.roam -= dt; s.rush = Math.max(0, s.rush - dt);
+      if (p.on === 'swim' && Math.abs(s.x - p.x) < 3 && Math.abs(s.y - p.y - 0.6) < 2) { s.rush = 1.2; const away = s.x > p.x ? 1 : -1; if (s.d !== away && s.cool < 2) { s.d = away; s.cool = 4; } }
+      const floor = Math.max(ground(s.x), ground(s.x + s.d * 1.6), ground(s.x + s.d * 3.4)) + 0.45 + s.len * 0.3, roof = -0.75 - s.len * 0.25;
+      if (s.cool <= 0 && (floor > roof || s.turn <= 0)) { s.d = -s.d; s.cool = 5; s.turn = 16 + Math.random() * 24; }
+      if (s.roam <= 0) { s.roam = 6 + Math.random() * 8; const deep = -ground(s.x); s.ty = -deep * lerp(s.f.lo, s.f.hi, Math.random()); }
+      let aim = clamp(s.ty, Math.min(floor, roof), roof);
+      for (const o of shoals) if (o !== s && Math.abs(o.x - s.x) < 4 && Math.abs(o.y - s.y) < 1.1 + (o.len + s.len) * 0.3) aim += (s.y >= o.y ? 1 : -1) * 0.8; // give other shoals room
+      aim = clamp(aim, Math.min(floor, roof), roof); const sp = s.v * (1 + s.rush * 3); s.vx = lerp(s.vx, s.d * sp, 1 - Math.exp(-dt * (s.rush ? 4 : 1.1))); s.vy = lerp(s.vy, clamp((aim - s.y) * 0.5, -0.5, 0.5) * (1 + s.rush), 1 - Math.exp(-dt * 1.6)); s.x += s.vx * dt; s.y = s.crab ? ground(s.x) + 0.25 * s.len : s.y + s.vy * dt;
+      for (const m of s.mates) {
+        const k = 1 - Math.exp(-dt * 1.8), tx = s.x - s.d * m.back, ty = Math.max(s.y + m.oy + Math.sin(t * 0.6 + m.ph) * 0.12, ground(m.x) + 0.25 + m.len * 0.25); const lead = !m.back;
+        const vx = lead ? s.vx : clamp((tx - m.x) * 0.9 + s.vx, -sp * 2.2, sp * 2.2); m.vx = lerp(m.vx, vx, lead ? 1 : k); m.x += m.vx * dt; const oy = m.y; m.y = lead ? s.y : lerp(m.y, ty, k * 0.6);
+        if (s.crab) { m.yaw = 0; m.m.rotation.set(0, 0, 0); } else { if (Math.abs(m.vx) > 0.07) m.face = m.vx > 0 ? 0 : Math.PI; m.yaw = lerp(m.yaw, m.face === undefined ? m.yaw : m.face, 1 - Math.exp(-dt * 2.6)); const tip = dt > 0 ? clamp((m.y - oy) / dt / (0.6 + Math.abs(m.vx)), -0.45, 0.45) : 0; m.tip = lerp(m.tip || 0, tip, 1 - Math.exp(-dt * 3)); m.m.rotation.set(0, m.yaw, s.f.look === 'jelly' || s.f.look === 'horse' ? 0 : m.tip); }
+        m.ph += dt * (3.5 + Math.abs(m.vx) * 5); m.m.position.set(m.x, m.y, s.z - m.back * 0.12); m.m.wag(m.ph, 0.6);
+      }
+    }
+    for (const g of eggs) { if (g.wait > 0) { g.wait -= dt; if (g.wait <= 0) { g.wait = 0; placeEgg(g); } } g.m.visible = !g.wait && Math.abs(g.x - cam.x) < hw; if (g.m.visible) { g.m.scale.setScalar(1 + Math.sin(t * 2.4) * 0.05); if (Math.random() < dt * 2.5) WORLD.burst(g.x, g.y + 0.5, 0.5, { n: 1, v: 0.15, up: 0.5, g: -0.5, spread: 0.8, c: TW.BIOMES[g.b].egg, lit: 1.5, size: 0.08, life: 1.6, sea: 1 }); } }
+  }
+  function camera(dt, t) {
+    let x = p.x + p.dir * 1.3, y = p.y + lerp(3.5, 2.1, smooth(0, 12, p.x)), z = 1, r = 3.2;
+    if (p.on === 'boat') { x = p.x + (F.st === 'none' ? clamp(B.v * 0.25, -5, 5) : 0); y = 2.1; z = 1 + Math.abs(B.v) * 0.006 + S.boat * 0.04; } if (p.on === 'swim') { x = p.x + p.vx * 0.3; y = Math.min(1.2, p.y + 0.9); r = 4; }
+    if (F.st === 'fly') { x = p.x + p.dir * 4; y = 1.7; } if (F.st === 'wait' || F.st === 'bite' || F.st === 'reel') { const hh = WORLD.vh / 40 - 0.6, low = F.hy - 2.2, top = 4.4, span = (top - low) / 2; z = clamp(span / hh, 1, 1.7); x = (p.x + F.hx) / 2; y = Math.max((top + low) / 2, low + hh * 0.35); if (span / hh > 1.7) y = low + hh * 1.7; r = 2.6; }
+    if (F.st === 'show') { x = p.x; y = p.y + 1.9; z = clamp(0.8 + F.len * 0.07, 0.8, 1.15); r = 5; }
+    if (G.mode === 'title') { x = 15 + Math.sin(t * 0.07) * 5; y = 1.9; z = 1; r = 1; }
+    const lo = -78 + WORLD.halfW() * 0.6; x = Math.max(lo, x); const k = 1 - Math.exp(-dt * r); cam.x = lerp(cam.x, x, k); cam.y = lerp(cam.y, y, k); cam.zoom = lerp(cam.zoom, z, 1 - Math.exp(-dt * 2.4)); if (Math.abs(cam.zoom - z) < 0.004) cam.zoom = z; shake = Math.max(0, shake - dt);
+    return { x: cam.x + Math.sin(t * 70) * shake * 0.25, y: cam.y + Math.cos(t * 63) * shake * 0.2, zoom: cam.zoom };
+  }
+  function extraLights() {
+    const out = [], n = WORLD.night || 0; if (B) { for (const l of [B.info.lamp, B.info.lamp2]) if (l) out.push([B.x + l[0] * Math.cos(B.yaw), B.y + l[1], l[2] + 0.3, '#ffbe6a', n * (13 + S.boat * 3)]); }
+    if (p.on === 'swim') out.push([p.x + p.dir * 0.8, p.y + 1, 1.3, '#cfeeff', 2 + 8 * Math.max(n, smooth(-8, -22, p.y))]); if (F.st === 'wait' || F.st === 'bite' || F.st === 'reel') out.push([F.hx, F.hy, 1.2, '#ffe9b0', 2.5 + 7 * Math.max(n, smooth(-8, -22, F.hy))]);
+    const c = chests.find(c => c.m.visible && !c.wait); if (c) out.push([c.x, c.y + 1, 1.2, '#ffd27a', 6 + (c.open ? 10 : 0)]);
+    const g = eggs.find(g => g.m.visible); if (g && out.length < 5) out.push([g.x, g.y + 0.6, 0.9, TW.BIOMES[g.b].egg[1], 5]); return out;
+  }
+  let last = 0, saveT = 0, fps = 60, slow = 0; G.fps = () => fps;
+  G.tick = ms => {
+    let dt = (ms - last) / 1000; last = ms; if (dt > 0) fps = lerp(fps, 1 / dt, 0.05); if (G.mode === 'play' && dt < 0.2 && !document.hidden) { slow = fps < 42 ? slow + dt : 0; if (slow > 4) { slow = 0; WORLD.slower(); } } dt = clamp(dt, 0, 0.05); G.t += dt; step(dt);
+  };
+  function step(dt) {
+    const t = G.t; WORLD.hour = S.hour; const paused = UI.paused() && !NET.on();
+    if (G.mode === 'play' && !paused) { clock(dt); const n = dt > 0.025 ? 2 : 1; for (let i = 0; i < n; i++) move(dt / n); fish(dt); if ((saveT += dt) > 10) { saveT = 0; G.save(); } } else if (B && G.mode === 'title') move(dt);
+    animate(dt, t); seaLife(dt, t); chestLife(dt, t); NET.frame(dt, t); const v = camera(dt, t); WORLD.frame(dt, t, v, extraLights()); NET.labels(dt); G.prompt = busy() ? null : findPrompt(); UI.tick(dt); AUDIO.tick(dt);
+  } G.step = step; G.env = env; G.key = key; G.cam = cam;
+  return G;
+})();
