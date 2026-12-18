@@ -188,7 +188,7 @@ const WORLD = (() => {
       for (let k = 0; k < zs.length - 1; k++) { const z = zs[k], w = zs[k + 1], A = [x, groundZ(x, z), z], D = [x + 1, groundZ(x + 1, z), z], E = [x + 1, groundZ(x + 1, w), w], F = [x, groundZ(x, w), w]; B.quad(A, D, E, F, colAt(x + 0.5, (A[1] + E[1]) / 2, (z + w) / 2), { j: 0.03 }); }
       // the cut face, with layers of soil
       const a = groundZ(x, FRONT), b = groundZ(x + 1, FRONT), land = x < 0, bi = TW.BIOMES[TW.biomeAt(x)]; let t = 0, pw = 0, pw2 = 0;
-      for (const [th, c] of land ? [[0.28, '#5d9a45'], [0.9, '#8a5f3c'], [1.6, '#75502f'], [14, '#57505c']] : [[0.35, x < 20 ? '#d6bd80' : bi.sand], [1.1, '#8f7a5c'], [14, '#4b4754']]) { const w = hash(x + th * 9) * 0.2, w2 = hash(x + 1 + th * 9) * 0.2, t2 = t + th; B.quad([x, a - t - pw, FRONT], [x + 1, b - t - pw2, FRONT], [x + 1, b - t2 - w2, FRONT], [x, a - t2 - w, FRONT], c, { j: 0.05 }); t = t2; pw = w; pw2 = w2; }
+      for (const [th, c] of land ? [[0.28, '#5d9a45'], [0.9, '#8a5f3c'], [1.6, '#75502f'], [70, '#57505c']] : [[0.35, x < 20 ? '#d6bd80' : bi.sand], [1.1, '#8f7a5c'], [70, '#4b4754']]) { const w = hash(x + th * 9) * 0.2, w2 = hash(x + 1 + th * 9) * 0.2, t2 = t + th; B.quad([x, a - t - pw, FRONT], [x + 1, b - t - pw2, FRONT], [x + 1, b - t2 - w2, FRONT], [x, a - t2 - w, FRONT], c, { j: 0.05 }); t = t2; pw = w; pw2 = w2; }
       if (r() < 0.5) B.rock(x + r(), a - 1.6 - r() * 4, FRONT - 0.1, 0.4 + r() * 0.5, 0.3 + r() * 0.3, 0.4, land ? '#8d8694' : '#6b6672');
     }
     decorate(B, x0, r); const m = mesh(B); m.position.x = 0; scene.add(m); return m;
